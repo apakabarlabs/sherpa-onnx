@@ -7,7 +7,7 @@
 BUILD ?= build
 PARAKEET := sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
 MODEL ?= $(BUILD)/models/$(PARAKEET)
-TESTS := token-script-test offline-recognizer-transducer-nemo-script-test
+TESTS := token-script-test offline-stream-nemo-log-floor-test offline-recognizer-transducer-nemo-script-test
 
 .PHONY: test model
 
@@ -15,6 +15,7 @@ test: model
 	cmake -S . -B $(BUILD) -D SHERPA_ONNX_ENABLE_TESTS=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON
 	cmake --build $(BUILD) --target $(TESTS) -j 8
 	$(BUILD)/bin/token-script-test
+	$(BUILD)/bin/offline-stream-nemo-log-floor-test
 	SHERPA_ONNX_NEMO_TRANSDUCER_DIR="$(abspath $(MODEL))" $(BUILD)/bin/offline-recognizer-transducer-nemo-script-test
 
 model:

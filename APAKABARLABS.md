@@ -25,6 +25,24 @@ read in, and its greedy search then takes the best token written in that alphabe
 - The JNI result carries the log probability of every token (`ysLogProbs`), as the C++,
   Python and C results already did, so an app can report a confidence.
 
+## NeMo features keep the hard log floor
+
+Upstream's #3999 logs NeMo mel energies as `log(x + 2^-24)` instead of the hard floor
+`log(max(x, FLT_EPSILON))` every other model uses, to match NeMo. It changes only that:
+window, framing, mel edge and normalization still differ from NeMo (#4024, which would
+have aligned them, was closed unmerged). On `keep-to-the-script` NeMo models keep the hard
+floor, because the half-aligned features hear worse at ordinary levels:
+
+- on Speak Shakespeare's recordings of all 154 sonnets, 28 words came back not as written
+  with #3999 against 9 without, among them a whole line of sonnet 16;
+- on learner takes of sonnet 1 at their recorded level, −15 to −27 dBFS RMS, #3999 lost
+  words in two lines of seven and gained none;
+- #3999 hears better only when the take is 40 dB or more quieter than that, where the hard
+  floor returns nothing.
+
+`offline-stream-nemo-log-floor-test` holds it: silence in a NeMo stream is logged at the
+hard floor.
+
 ## Inspecting the final NeMo beam
 
 NeMo modified beam search honors the same `script` mask as greedy search. With
@@ -80,7 +98,8 @@ The measurement CLI in flowbot (`studio/asr_nbest.cc`) exposes this as JSONL.
 
 ## Checks
 
-`make test` builds and runs the tests of our changes: `token-script-test`, and
+`make test` builds and runs the tests of our changes: `token-script-test`,
+`offline-stream-nemo-log-floor-test`, and
 `offline-recognizer-transducer-nemo-script-test`, which hears the English recording that
 comes with `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. It fetches that model unless
 `MODEL` names an unpacked copy.

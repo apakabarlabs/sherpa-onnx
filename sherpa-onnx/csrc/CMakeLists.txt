@@ -848,6 +848,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
     offline-recognizer-transducer-nemo-script-test.cc
+    offline-stream-nemo-log-floor-test.cc
     offline-stream-test.cc
     offline-whisper-lang-probs-test.cc
     offline-whisper-language-candidates-test.cc
