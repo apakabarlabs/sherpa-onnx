@@ -810,6 +810,10 @@ public class SherpaOnnxOfflineRecognizer {
     SherpaOnnxOfflineRecognizerSetConfig(recognizer, config)
   }
 
+  public func setScript(_ script: String) {
+    SherpaOnnxOfflineRecognizerSetScript(recognizer, script)
+  }
+
   public func createStream() -> SherpaOnnxOfflineStreamWrapper {
     guard let stream = SherpaOnnxCreateOfflineStream(recognizer) else {
       fatalError("Failed to create offline stream")

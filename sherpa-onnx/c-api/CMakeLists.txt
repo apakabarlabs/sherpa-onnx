@@ -8,6 +8,12 @@ if(BUILD_SHARED_LIBS)
   target_compile_definitions(sherpa-onnx-c-api PUBLIC SHERPA_ONNX_BUILD_MAIN_LIB=1)
 endif()
 
+if(SHERPA_ONNX_ENABLE_TESTS)
+  add_executable(c-api-script-test c-api-script-test.cc)
+  target_link_libraries(c-api-script-test PRIVATE gtest gtest_main sherpa-onnx-c-api)
+  add_test(NAME c-api-script-test COMMAND $<TARGET_FILE:c-api-script-test>)
+endif()
+
 add_library(sherpa-onnx-cxx-api cxx-api.cc)
 target_link_libraries(sherpa-onnx-cxx-api sherpa-onnx-c-api)
 target_include_directories(sherpa-onnx-cxx-api PUBLIC ${PROJECT_SOURCE_DIR})

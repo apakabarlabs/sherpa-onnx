@@ -1299,6 +1299,23 @@ SHERPA_ONNX_API void SherpaOnnxOfflineRecognizerSetConfig(
     const SherpaOnnxOfflineRecognizerConfig *config);
 
 /**
+ * @brief Name the alphabet a NeMo transducer writes what it hears in.
+ *
+ * Its greedy and modified beam search then take only tokens written in that
+ * alphabet. The model and every other setting stay as they are. Do not decode
+ * with the recognizer while this runs.
+ *
+ * @param recognizer Recognizer handle.
+ * @param script "latin", "cyrillic", "greek", or "" or NULL for any alphabet.
+ *
+ * @code
+ * SherpaOnnxOfflineRecognizerSetScript(recognizer, "cyrillic");
+ * @endcode
+ */
+SHERPA_ONNX_API void SherpaOnnxOfflineRecognizerSetScript(
+    const SherpaOnnxOfflineRecognizer *recognizer, const char *script);
+
+/**
  * @brief Destroy a non-streaming recognizer.
  *
  * @param recognizer A pointer returned by SherpaOnnxCreateOfflineRecognizer().

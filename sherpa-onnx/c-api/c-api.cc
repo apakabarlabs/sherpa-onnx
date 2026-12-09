@@ -733,6 +733,14 @@ void SherpaOnnxOfflineRecognizerSetConfig(
   recognizer->impl->SetConfig(recognizer_config);
 }
 
+void SherpaOnnxOfflineRecognizerSetScript(
+    const SherpaOnnxOfflineRecognizer *recognizer, const char *script) {
+  if (!recognizer) return;
+  sherpa_onnx::OfflineRecognizerConfig config = recognizer->impl->GetConfig();
+  config.script = SHERPA_ONNX_OR(script, "");
+  recognizer->impl->SetConfig(config);
+}
+
 void SherpaOnnxDestroyOfflineRecognizer(
     const SherpaOnnxOfflineRecognizer *recognizer) {
   if (!recognizer) return;

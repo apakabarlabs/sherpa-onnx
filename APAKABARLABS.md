@@ -14,6 +14,10 @@ read in, and its greedy search then takes the best token written in that alphabe
 
 - `OfflineRecognizerConfig.script` names it: `latin`, `cyrillic`, `greek`, or empty for
   none. The C++, Python, JNI, Java and Kotlin configurations all carry it.
+- The C API names it with `SherpaOnnxOfflineRecognizerSetScript` on a created recogniser,
+  not with a field of `SherpaOnnxOfflineRecognizerConfig`: the Rust, C#, Dart, Pascal and
+  JavaScript bindings copy that struct's layout by hand, and a new field would leave them
+  passing a struct shorter than the library reads. The Swift wrapper calls it `setScript(_:)`.
 - `token-script.h` decides which alphabet a token is written in. The alphabet tables and
   the rule come from [FluidAudio](https://github.com/FluidInference/FluidAudio), Apache 2.0.
 - `OfflineRecognizerTransducerNeMoImpl` turns the alphabet into a mask over the vocabulary
@@ -99,7 +103,7 @@ The measurement CLI in flowbot (`studio/asr_nbest.cc`) exposes this as JSONL.
 ## Checks
 
 `make test` builds and runs the tests of our changes: `token-script-test`,
-`offline-stream-nemo-log-floor-test`, and
-`offline-recognizer-transducer-nemo-script-test`, which hears the English recording that
-comes with `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. It fetches that model unless
+`offline-stream-nemo-log-floor-test`, and `offline-recognizer-transducer-nemo-script-test`
+and `c-api-script-test`, which hear the English recording that comes with
+`sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. It fetches that model unless
 `MODEL` names an unpacked copy.
