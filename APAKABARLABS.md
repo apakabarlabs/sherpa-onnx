@@ -24,18 +24,18 @@ read in, and its greedy search then takes the best token written in that alphabe
   that the greedy search adds to the scores. A token in angle brackets, such as `<blk>`,
   stays available whatever the alphabet.
 - `SetConfig` on a NeMo transducer changes the alphabet of a loaded recogniser: it rebuilds
-  the greedy search with the new mask and leaves the model and every other setting as
+  the greedy and modified beam search with the new mask and leaves the model and every other setting as
   they are. A caller does not decode while it runs.
 - The JNI result carries the log probability of every token (`ysLogProbs`), as the C++,
   Python and C results already did, so an app can report a confidence.
 
-## NeMo features keep the hard log floor
+## Offline NeMo features keep the hard log floor
 
-Upstream's #3999 logs NeMo mel energies as `log(x + 2^-24)` instead of the hard floor
-`log(max(x, FLT_EPSILON))` every other model uses, to match NeMo. It changes only that:
-window, framing, mel edge and normalization still differ from NeMo (#4024, which would
-have aligned them, was closed unmerged). On `keep-to-the-script` NeMo models keep the hard
-floor, because the half-aligned features hear worse at ordinary levels:
+Upstream's #3999 logs offline NeMo mel energies as `log(x + 2^-24)` instead of the hard
+floor `log(max(x, FLT_EPSILON))` every other model uses, to match NeMo. It changes only
+that: window, framing, mel edge and normalization still differ from NeMo (#4024, which
+would have aligned them, was closed unmerged). On `keep-to-the-script` offline NeMo models
+keep the hard floor, because the half-aligned features hear worse at ordinary levels:
 
 - on Speak Shakespeare's recordings of all 154 sonnets, 28 words came back not as written
   with #3999 against 9 without, among them a whole line of sonnet 16;
@@ -44,8 +44,9 @@ floor, because the half-aligned features hear worse at ordinary levels:
 - #3999 hears better only when the take is 40 dB or more quieter than that, where the hard
   floor returns nothing.
 
-`offline-stream-nemo-log-floor-test` holds it: silence in a NeMo stream is logged at the
-hard floor.
+`offline-stream-nemo-log-floor-test` holds it: silence in an offline NeMo stream is logged
+at the hard floor. Streaming NeMo models still take upstream's guard (#4283): nothing of
+ours runs one, and nothing here has measured them.
 
 ## Inspecting the final NeMo beam
 

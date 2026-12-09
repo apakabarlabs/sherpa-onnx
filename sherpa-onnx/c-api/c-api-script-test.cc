@@ -101,13 +101,15 @@ class CApiScript : public ::testing::Test {
 }  // namespace
 
 TEST_F(CApiScript, AnAlphabetNamedThroughCHearsAsOneNamedInCxx) {
-  ASSERT_TRUE(HasLatinLetter(Heard()));
-
   SherpaOnnxOfflineRecognizerSetScript(recognizer_, "cyrillic");
-
   std::string cyrillic = Heard();
-  EXPECT_FALSE(HasLatinLetter(cyrillic)) << cyrillic;
-  EXPECT_EQ(cyrillic, HeardByCxxNamedAtTheStart("cyrillic"));
+  ASSERT_FALSE(HasLatinLetter(cyrillic)) << cyrillic;
+
+  SherpaOnnxOfflineRecognizerSetScript(recognizer_, "latin");
+
+  std::string latin = Heard();
+  EXPECT_TRUE(HasLatinLetter(latin)) << latin;
+  EXPECT_EQ(latin, HeardByCxxNamedAtTheStart("latin"));
 }
 
 TEST_F(CApiScript, NoAlphabetLeavesEveryTokenAvailableAgain) {

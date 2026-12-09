@@ -351,7 +351,7 @@ class FeatureExtractor::Impl {
     opts_.mel_opts.is_librosa = config_.is_librosa;
 
     if (config_.use_nemo_log_guard) {
-      // Same as the offline NeMo features; see offline-stream.cc
+      // NeMo logs mel energies as log(x + 2^-24)
       opts_.use_log_floor = false;
       opts_.eps = std::numeric_limits<float>::epsilon() / 2;
     }

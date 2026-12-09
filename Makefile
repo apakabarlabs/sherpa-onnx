@@ -13,7 +13,7 @@ TESTS := token-script-test offline-stream-nemo-log-floor-test offline-recognizer
 
 test: model
 	cmake -S . -B $(BUILD) -D SHERPA_ONNX_ENABLE_TESTS=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON
-	cmake --build $(BUILD) --target $(TESTS) -j $$(( $$(getconf _NPROCESSORS_ONLN) / 2 ))
+	cmake --build $(BUILD) --target $(TESTS) -j $$(( ($$(getconf _NPROCESSORS_ONLN) + 1) / 2 ))
 	$(BUILD)/bin/token-script-test
 	$(BUILD)/bin/offline-stream-nemo-log-floor-test
 	SHERPA_ONNX_NEMO_TRANSDUCER_DIR="$(abspath $(MODEL))" $(BUILD)/bin/offline-recognizer-transducer-nemo-script-test

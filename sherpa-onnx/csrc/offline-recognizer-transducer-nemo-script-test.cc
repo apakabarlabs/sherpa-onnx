@@ -82,16 +82,16 @@ class NeMoTransducerScript : public ::testing::Test {
 }  // namespace
 
 TEST_F(NeMoTransducerScript, AnAlphabetNamedLaterHearsAsOneNamedAtTheStart) {
-  OfflineRecognizer recognizer(Config(dir_, "latin"));
-  std::string latin = Heard(recognizer);
-  ASSERT_TRUE(HasLatinLetter(latin)) << latin;
-
-  Name(&recognizer, "cyrillic");
-
-  EXPECT_EQ(recognizer.GetConfig().script, "cyrillic");
+  OfflineRecognizer recognizer(Config(dir_, "cyrillic"));
   std::string cyrillic = Heard(recognizer);
-  EXPECT_FALSE(HasLatinLetter(cyrillic)) << cyrillic;
-  EXPECT_EQ(cyrillic, HeardFresh("cyrillic"));
+  ASSERT_FALSE(HasLatinLetter(cyrillic)) << cyrillic;
+
+  Name(&recognizer, "latin");
+
+  EXPECT_EQ(recognizer.GetConfig().script, "latin");
+  std::string latin = Heard(recognizer);
+  EXPECT_TRUE(HasLatinLetter(latin)) << latin;
+  EXPECT_EQ(latin, HeardFresh("latin"));
 }
 
 TEST_F(NeMoTransducerScript, NamingNoAlphabetLeavesEveryTokenAvailableAgain) {
