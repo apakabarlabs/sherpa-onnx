@@ -1,7 +1,8 @@
 name: apakabarlabs build
 
-# Builds what our own projects install: one Android library and one Python
-# wheel per Python we run, both from `keep-to-the-script`. Every run leaves
+# Builds what our own projects install: one Android library, one Python wheel
+# per Python we run and a static xcframework per Apple platform, all from
+# `keep-to-the-script`. Every run leaves
 # them on a release named after the commit, so a project pins a URL rather
 # than a machine that happened to have a compiler that day.
 
@@ -237,9 +238,55 @@ jobs:
           path: ./*.jar
           retention-days: 1
 
+  # The C library linked into an app as a static framework, the shape upstream
+  # publishes for Swift Package Manager. The iOS one goes into the app; the macOS
+  # one lets a package's tests hear on the Mac that runs them. Each comes with the
+  # checksum a package names it by.
+  xcframework:
+    name: xcframework, ${{ matrix.platform }}
+    runs-on: macos-latest
+    needs: version
+    strategy:
+      matrix:
+        platform: [ios, macos]
+    env:
+      LOCAL_VERSION: ${{ needs.version.outputs.local }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: keep-to-the-script
+
+      - name: Build
+        shell: bash
+        run: ./build-${{ matrix.platform }}.sh
+
+      - name: Name it after this build
+        shell: bash
+        run: |
+          version=$(grep SHERPA_ONNX_VERSION CMakeLists.txt | cut -d ' ' -f 2 | cut -d '"' -f 2)
+          ours=sherpa-onnx-$version${LOCAL_VERSION//+/-}-${{ matrix.platform }}-static.xcframework.zip
+          mv -v build-${{ matrix.platform }}/sherpa-onnx-v$version-${{ matrix.platform }}-static.xcframework.zip $ours
+          swift package compute-checksum $ours > $ours.checksum
+          cat $ours.checksum
+
+      - name: Check it carries the alphabet call
+        shell: bash
+        run: |
+          unzip -q sherpa-onnx-*.xcframework.zip -d check
+          grep -rq SherpaOnnxOfflineRecognizerSetScript --include=c-api.h check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcframework-${{ matrix.platform }}
+          path: |
+            ./*.xcframework.zip
+            ./*.xcframework.zip.checksum
+          retention-days: 1
+
   release:
     name: Release what was built
-    needs: [android, jvm-macos, wheel-linux, wheel-macos]
+    needs: [android, jvm-macos, wheel-linux, wheel-macos, xcframework]
     runs-on: ubuntu-latest
 
     steps:
