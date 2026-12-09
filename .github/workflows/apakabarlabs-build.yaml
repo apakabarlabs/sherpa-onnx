@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: keep-to-the-script
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -131,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: keep-to-the-script
+          ref: ${{ github.sha }}
 
       - name: Build
         shell: bash
@@ -158,7 +158,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: keep-to-the-script
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -192,7 +192,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: keep-to-the-script
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -255,7 +255,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: keep-to-the-script
+          ref: ${{ github.sha }}
 
       - name: Build
         shell: bash
@@ -284,9 +284,13 @@ jobs:
             ./*.xcframework.zip.checksum
           retention-days: 1
 
+  # Published with whatever did build, because GitHub can run short of macOS runners
+  # and drop a job that never started. Re-running the failed jobs of the same run
+  # builds the same commit and adds what was missing to this release.
   release:
     name: Release what was built
-    needs: [android, jvm-macos, wheel-linux, wheel-macos, xcframework]
+    needs: [version, android, jvm-macos, wheel-linux, wheel-macos, xcframework]
+    if: ${{ always() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
 
     steps:
