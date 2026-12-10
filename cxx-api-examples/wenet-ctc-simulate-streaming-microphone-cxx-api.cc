@@ -9,8 +9,8 @@
 //
 //
 // wget https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2
-// tar xvf sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2
-// rm sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2
+// tar xvf sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2  // NOLINT
+// rm sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10.tar.bz2  // NOLINT
 //
 // clang-format on
 
@@ -18,12 +18,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include <algorithm>
+#include <atomic>
 #include <chrono>              // NOLINT
 #include <condition_variable>  // NOLINT
 #include <iostream>
 #include <mutex>  // NOLINT
 #include <queue>
+#include <utility>
 #include <vector>
 
 #include "portaudio.h"       // NOLINT
@@ -34,12 +35,11 @@
 std::queue<std::vector<float>> samples_queue;
 std::condition_variable condition_variable;
 std::mutex mutex;
-bool stop = false;
+std::atomic<bool> stop{false};
 
 static void Handler(int32_t /*sig*/) {
+  // Only async-signal-safe work here: the main loop polls `stop`.
   stop = true;
-  condition_variable.notify_one();
-  fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
 }
 
 static int32_t RecordCallback(const void *input_buffer,
@@ -65,7 +65,6 @@ static sherpa_onnx::cxx::VoiceActivityDetector CreateVad() {
   config.silero_vad.min_silence_duration = 0.1;
   config.silero_vad.min_speech_duration = 0.25;
   config.silero_vad.max_speech_duration = 8;
-  config.sample_rate = 16000;
   config.debug = false;
 
   VoiceActivityDetector vad = VoiceActivityDetector::Create(config, 20);
@@ -82,12 +81,18 @@ static sherpa_onnx::cxx::OfflineRecognizer CreateOfflineRecognizer() {
   OfflineRecognizerConfig config;
 
   // clang-format off
-  config.model_config.wenet_ctc.model = "sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10/model.int8.onnx";
-  config.model_config.tokens = "sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-cantonese-int8-2025-09-10/tokens.txt";
+  // clang-format off
+  config.model_config.wenet_ctc.model =
+      "sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-"
+      "cantonese-int8-2025-09-10/model.int8.onnx";
+  config.model_config.tokens =
+      "sherpa-onnx-wenetspeech-yue-u2pp-conformer-ctc-zh-en-"
+      "cantonese-int8-2025-09-10/tokens.txt";
   // clang-format on
 
   config.model_config.num_threads = 2;
   config.model_config.debug = false;
+  // clang-format on
 
   std::cout << "Loading model\n";
   OfflineRecognizer recognizer = OfflineRecognizer::Create(config);
@@ -99,12 +104,37 @@ static sherpa_onnx::cxx::OfflineRecognizer CreateOfflineRecognizer() {
   return recognizer;
 }
 
+static void DrainVadSegments(
+    const sherpa_onnx::cxx::VoiceActivityDetector &vad,
+    const sherpa_onnx::cxx::OnlineStream *vad_stream,
+    const sherpa_onnx::cxx::OfflineRecognizer &recognizer,
+    sherpa_onnx::cxx::SherpaDisplay *display) {
+  while (!vad.IsEmpty(vad_stream)) {
+    auto segment = vad.Front(vad_stream);
+    vad.Pop(vad_stream);
+
+    sherpa_onnx::cxx::OfflineStream stream = recognizer.CreateStream();
+    stream.AcceptWaveform(vad.SampleRate(), segment.samples.data(),
+                          segment.samples.size());
+    recognizer.Decode(&stream);
+    auto result = recognizer.GetResult(&stream);
+    display->UpdateText(result.text);
+    display->FinalizeCurrentSentence();
+    display->Display();
+  }
+}
+
 int32_t main() {
   signal(SIGINT, Handler);
 
   using namespace sherpa_onnx::cxx;  // NOLINT
 
   auto vad = CreateVad();
+  auto vad_stream = vad.CreateStream();
+  if (!vad_stream.Get()) {
+    std::cerr << "Failed to create VAD stream\n";
+    return -1;
+  }
   auto recognizer = CreateOfflineRecognizer();
 
   sherpa_onnx::Microphone mic;
@@ -130,27 +160,11 @@ int32_t main() {
     mic_sample_rate = atof(sample_rate_str);
     fprintf(stderr, "Use sample rate %f for mic\n", mic_sample_rate);
   }
-  float sample_rate = 16000;
-  LinearResampler resampler;
-  if (mic_sample_rate != sample_rate) {
-    float min_freq = std::min(mic_sample_rate, sample_rate);
-    float lowpass_cutoff = 0.99 * 0.5 * min_freq;
-
-    int32_t lowpass_filter_width = 6;
-    resampler = LinearResampler::Create(mic_sample_rate, sample_rate,
-                                        lowpass_cutoff, lowpass_filter_width);
-  }
   if (!mic.OpenDevice(device_index, mic_sample_rate, 1, RecordCallback,
                       nullptr)) {
     std::cerr << "Failed to open microphone device\n";
     return -1;
   }
-
-  int32_t window_size = 512;  // samples, please don't change
-
-  int32_t offset = 0;
-  std::vector<float> buffer;
-  bool speech_started = false;
 
   auto started_time = std::chrono::steady_clock::now();
 
@@ -158,40 +172,30 @@ int32_t main() {
 
   std::cout << "Started! Please speak\n";
 
-  while (!stop) {
+  while (true) {
+    std::vector<float> samples;
     {
       std::unique_lock<std::mutex> lock(mutex);
       while (samples_queue.empty() && !stop) {
-        condition_variable.wait(lock);
+        condition_variable.wait_for(lock, std::chrono::milliseconds(100));
       }
-
       if (stop) {
-        break;
+        lock.unlock();
+        mic.CloseDevice();
+        lock.lock();
+        if (samples_queue.empty()) {
+          break;
+        }
       }
-
-      const auto &s = samples_queue.front();
-      if (!resampler.Get()) {
-        buffer.insert(buffer.end(), s.begin(), s.end());
-      } else {
-        auto resampled = resampler.Resample(s.data(), s.size(), false);
-        buffer.insert(buffer.end(), resampled.begin(), resampled.end());
-      }
-
+      samples = std::move(samples_queue.front());
       samples_queue.pop();
     }
 
-    for (; offset + window_size < buffer.size(); offset += window_size) {
-      vad.AcceptWaveform(buffer.data() + offset, window_size);
-      if (!speech_started && vad.IsDetected()) {
-        speech_started = true;
-        started_time = std::chrono::steady_clock::now();
-      }
-    }
-    if (!speech_started) {
-      if (buffer.size() > 10 * window_size) {
-        offset -= buffer.size() - 10 * window_size;
-        buffer = {buffer.end() - 10 * window_size, buffer.end()};
-      }
+    // The VAD stream accepts arbitrary chunk sizes and resamples internally.
+    vad_stream.AcceptWaveform(mic_sample_rate, samples.data(), samples.size());
+    while (vad.IsReady(&vad_stream)) {
+      vad.Process(&vad_stream);
+      DrainVadSegments(vad, &vad_stream, recognizer, &display);
     }
 
     auto current_time = std::chrono::steady_clock::now();
@@ -200,41 +204,27 @@ int32_t main() {
                                                               started_time)
             .count() /
         1000.;
-
-    if (speech_started && elapsed_seconds > 0.2) {
-      OfflineStream stream = recognizer.CreateStream();
-      stream.AcceptWaveform(sample_rate, buffer.data(), buffer.size());
-
-      recognizer.Decode(&stream);
-
-      OfflineRecognizerResult result = recognizer.GetResult(&stream);
-      display.UpdateText(result.text);
-      display.Display();
-
-      started_time = std::chrono::steady_clock::now();
+    if (vad.IsDetected(&vad_stream) && elapsed_seconds > 0.2) {
+      auto segment = vad.CurrentSegment(&vad_stream);
+      if (!segment.samples.empty()) {
+        OfflineStream stream = recognizer.CreateStream();
+        stream.AcceptWaveform(vad.SampleRate(), segment.samples.data(),
+                              segment.samples.size());
+        recognizer.Decode(&stream);
+        auto result = recognizer.GetResult(&stream);
+        display.UpdateText(result.text);
+        display.Display();
+        started_time = std::chrono::steady_clock::now();
+      }
     }
+  }
 
-    while (!vad.IsEmpty()) {
-      auto segment = vad.Front();
+  // Finish the resampler tail and recognize speech still active at shutdown.
+  vad.Flush(&vad_stream);
+  DrainVadSegments(vad, &vad_stream, recognizer, &display);
 
-      vad.Pop();
-
-      OfflineStream stream = recognizer.CreateStream();
-      stream.AcceptWaveform(sample_rate, segment.samples.data(),
-                            segment.samples.size());
-
-      recognizer.Decode(&stream);
-
-      OfflineRecognizerResult result = recognizer.GetResult(&stream);
-
-      display.UpdateText(result.text);
-      display.FinalizeCurrentSentence();
-      display.Display();
-
-      buffer.clear();
-      offset = 0;
-      speech_started = false;
-    }
+  if (stop) {
+    fprintf(stderr, "\nCaught Ctrl + C. Exiting...\n");
   }
 
   return 0;

@@ -86,6 +86,11 @@ type OnlineToneCtcModelConfig struct {
 	Model string // Path to the onnx model
 }
 
+// Configuration for an exported Kaldi nnet3 model, such as Vosk ONNX.
+type KaldiModelConfig struct {
+	ModelDir string // Directory containing the exported Kaldi model files
+}
+
 // Configuration for online/streaming models
 //
 // Please refer to
@@ -107,6 +112,7 @@ type OnlineModelConfig struct {
 	BpeVocab      string // Optional.
 	TokensBuf     string // Optional.
 	TokensBufSize int    // Optional.
+	Kaldi         KaldiModelConfig
 }
 
 // Configuration for the feature extractor
@@ -229,6 +235,9 @@ func NewOnlineRecognizer(config *OnlineRecognizerConfig) *OnlineRecognizer {
 	defer C.free(unsafe.Pointer(c.model_config.tokens_buf))
 
 	c.model_config.tokens_buf_size = C.int(config.ModelConfig.TokensBufSize)
+
+	c.model_config.kaldi.model_dir = C.CString(config.ModelConfig.Kaldi.ModelDir)
+	defer C.free(unsafe.Pointer(c.model_config.kaldi.model_dir))
 
 	c.model_config.num_threads = C.int(config.ModelConfig.NumThreads)
 
@@ -513,6 +522,10 @@ type OfflineCohereTranscribeModelConfig struct {
 	UseInverseTextNormalization int
 }
 
+type OfflineW2vBertCtcModelConfig struct {
+	Model string // Path to the model, e.g., model.onnx or model.int8.onnx
+}
+
 type OfflineFireRedAsrModelConfig struct {
 	Encoder string
 	Decoder string
@@ -595,6 +608,7 @@ type OfflineModelConfig struct {
 	FireRedAsrCtc    OfflineFireRedAsrCtcModelConfig
 	Qwen3ASR         OfflineQwen3ASRModelConfig
 	CohereTranscribe OfflineCohereTranscribeModelConfig
+	W2vBertCtc       OfflineW2vBertCtcModelConfig
 	Tokens           string // Path to tokens.txt
 
 	// Number of threads to use for neural network computation
@@ -612,6 +626,7 @@ type OfflineModelConfig struct {
 	ModelingUnit  string // Optional. cjkchar, bpe, cjkchar+bpe
 	BpeVocab      string // Optional.
 	TeleSpeechCtc string // Optional.
+	Kaldi         KaldiModelConfig
 }
 
 // Configuration for the offline/non-streaming recognizer.
@@ -738,6 +753,8 @@ func newCOfflineRecognizerConfig(config *OfflineRecognizerConfig) *C.struct_Sher
 	c.model_config.qwen3_asr.seed = C.int(config.ModelConfig.Qwen3ASR.Seed)
 	c.model_config.qwen3_asr.hotwords = C.CString(config.ModelConfig.Qwen3ASR.Hotwords)
 
+	c.model_config.w2v_bert_ctc.model = C.CString(config.ModelConfig.W2vBertCtc.Model)
+
 	c.model_config.tokens = C.CString(config.ModelConfig.Tokens)
 
 	c.model_config.num_threads = C.int(config.ModelConfig.NumThreads)
@@ -753,6 +770,7 @@ func newCOfflineRecognizerConfig(config *OfflineRecognizerConfig) *C.struct_Sher
 	c.model_config.bpe_vocab = C.CString(config.ModelConfig.BpeVocab)
 
 	c.model_config.telespeech_ctc = C.CString(config.ModelConfig.TeleSpeechCtc)
+	c.model_config.kaldi.model_dir = C.CString(config.ModelConfig.Kaldi.ModelDir)
 
 	c.lm_config.model = C.CString(config.LmConfig.Model)
 	c.lm_config.scale = C.float(config.LmConfig.Scale)
@@ -822,6 +840,7 @@ func freeCOfflineRecognizerConfig(c *C.struct_SherpaOnnxOfflineRecognizerConfig)
 		&c.model_config.qwen3_asr.decoder,
 		&c.model_config.qwen3_asr.tokenizer,
 		&c.model_config.qwen3_asr.hotwords,
+		&c.model_config.w2v_bert_ctc.model,
 		&c.model_config.omnilingual.model,
 		&c.model_config.tokens,
 		&c.model_config.provider,
@@ -829,6 +848,7 @@ func freeCOfflineRecognizerConfig(c *C.struct_SherpaOnnxOfflineRecognizerConfig)
 		&c.model_config.modeling_unit,
 		&c.model_config.bpe_vocab,
 		&c.model_config.telespeech_ctc,
+		&c.model_config.kaldi.model_dir,
 		&c.lm_config.model,
 		&c.decoding_method,
 		&c.hotwords_file,

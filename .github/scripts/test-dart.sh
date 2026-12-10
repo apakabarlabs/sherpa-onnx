@@ -10,6 +10,18 @@ pushd version
 ./run.sh
 popd
 
+echo '----------Vosk non-streaming ASR----------'
+pushd non-streaming-asr
+./run-vosk.sh
+cleanup_model_files
+popd
+
+echo '----------Vosk streaming ASR----------'
+pushd streaming-asr
+./run-vosk.sh
+cleanup_model_files
+popd
+
 echo '----------Forced alignment (English)----------'
 pushd forced-alignment-english
 ./run.sh
@@ -100,9 +112,10 @@ rm *.onnx
 
 echo '----------piper tts----------'
 ./run-piper-lexicon.sh
+./run-piper-vi-lexicon.sh
 ./run-piper-phonemize.sh
-rm -f lexicon-en-us.txt
-rm -rf vits-piper-*
+rm -f lexicon-en-us.txt lexicon-vi.txt
+rm -rf vits-piper-* vietnamese-tn
 
 echo '----------german tts----------'
 ./run-vits-de-phonemize.sh
@@ -148,6 +161,10 @@ rm -rf sherpa-onnx-*
 
 echo '----------FireRedASR CTC----------'
 ./run-fire-red-asr-ctc.sh
+rm -rf sherpa-onnx-*
+
+echo '----------w2v-BERT CTC----------'
+./run-w2v-bert-ctc.sh
 rm -rf sherpa-onnx-*
 
 echo '----------FunASR Nano----------'
