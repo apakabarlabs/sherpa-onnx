@@ -150,7 +150,7 @@ jobs:
 
   wheel-macos:
     name: Python wheel, macOS
-    runs-on: [self-hosted, mbp26]
+    runs-on: macos-latest
     needs: version
     env:
       LOCAL_VERSION: ${{ needs.version.outputs.local }}
