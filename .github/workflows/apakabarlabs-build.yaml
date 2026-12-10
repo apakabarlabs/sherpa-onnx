@@ -150,7 +150,7 @@ jobs:
 
   wheel-macos:
     name: Python wheel, macOS
-    runs-on: macos-latest
+    runs-on: [self-hosted, mbp26]
     needs: version
     env:
       LOCAL_VERSION: ${{ needs.version.outputs.local }}
@@ -184,7 +184,7 @@ jobs:
   # not the code the phone runs.
   jvm-macos:
     name: JVM library, macOS
-    runs-on: macos-latest
+    runs-on: [self-hosted, mbp26]
     needs: version
     env:
       LOCAL_VERSION: ${{ needs.version.outputs.local }}
@@ -244,7 +244,7 @@ jobs:
   # checksum a package names it by.
   xcframework:
     name: xcframework, ${{ matrix.platform }}
-    runs-on: macos-latest
+    runs-on: [self-hosted, mbp26]
     needs: version
     strategy:
       matrix:
@@ -284,9 +284,9 @@ jobs:
             ./*.xcframework.zip.checksum
           retention-days: 1
 
-  # Published with whatever did build, because GitHub can run short of macOS runners
-  # and drop a job that never started. Re-running the failed jobs of the same run
-  # builds the same commit and adds what was missing to this release.
+  # Published with whatever did build, because the Mac that builds the Apple parts may
+  # be off when a run starts. Re-running the failed jobs of the same run builds the
+  # same commit and adds what was missing to this release.
   release:
     name: Release what was built
     needs: [version, android, jvm-macos, wheel-linux, wheel-macos, xcframework]
