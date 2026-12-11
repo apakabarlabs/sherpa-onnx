@@ -28,6 +28,9 @@ VadStreamState::VadStreamState(const VadModelConfig &config,
         sample_rate_ * config_.silero_vad.max_speech_duration;
   } else if (!config_.ten_vad.model.empty()) {
     max_utterance_length_ = sample_rate_ * config_.ten_vad.max_speech_duration;
+  } else if (!config_.fire_red_vad.model.empty()) {
+    max_utterance_length_ =
+        sample_rate_ * config_.fire_red_vad.max_speech_duration;
   } else {
     SHERPA_ONNX_LOGE("Unsupported VAD model");
     SHERPA_ONNX_EXIT(-1);
@@ -133,6 +136,9 @@ void VadStreamState::ProcessLocked(VadModel *model) {
     } else if (!config_.ten_vad.model.empty()) {
       model->SetMinSilenceDuration(config_.ten_vad.min_silence_duration);
       model->SetThreshold(config_.ten_vad.threshold);
+    } else if (!config_.fire_red_vad.model.empty()) {
+      model->SetMinSilenceDuration(config_.fire_red_vad.min_silence_duration);
+      model->SetThreshold(config_.fire_red_vad.threshold);
     } else {
       SHERPA_ONNX_LOGE("Unknown vad model");
       SHERPA_ONNX_EXIT(-1);
@@ -165,17 +171,9 @@ void VadStreamState::ProcessLocked(VadModel *model) {
       start_ = std::max(buffer_.Tail() - 2 * model->WindowSize() -
                             model->MinSpeechDurationSamples(),
                         buffer_.Head());
-      cur_segment_.start = start_;
     }
-    int64_t num_samples = buffer_.Tail() - start_ - 1;
-    // num_samples is bounded by the buffer size, so it fits in int32_t.
-    cur_segment_.samples =
-        buffer_.Get(start_, static_cast<int32_t>(num_samples));
   } else {
     // non-speech
-
-    cur_segment_.start = -1;
-    cur_segment_.samples.clear();
 
     if (start_ != -1 && buffer_.Size()) {
       // end of speech, save the speech segment
@@ -253,9 +251,6 @@ void VadStreamState::Flush(VadModel *model) {
 
   buffer_.Pop(static_cast<int32_t>(end - buffer_.Head()));
   start_ = -1;
-
-  cur_segment_.start = -1;
-  cur_segment_.samples.clear();
 }
 
 void VadStreamState::Reset() {
@@ -272,9 +267,24 @@ void VadStreamState::Reset() {
   input_finished_ = false;
 
   start_ = -1;
+}
 
-  cur_segment_.start = -1;
-  cur_segment_.samples.clear();
+SpeechSegment VadStreamState::CurrentSpeechSegment() const {
+  std::scoped_lock lock(mutex_);
+
+  SpeechSegment segment;
+  if (start_ == -1) {
+    return segment;
+  }
+
+  segment.start = start_;
+  int64_t num_samples = buffer_.Tail() - start_;
+  if (num_samples > 0) {
+    // num_samples is bounded by the buffer size, so it fits in int32_t.
+    segment.samples = buffer_.Get(start_, static_cast<int32_t>(num_samples));
+  }
+
+  return segment;
 }
 
 const SpeechSegment &VadStreamState::Front() const {
