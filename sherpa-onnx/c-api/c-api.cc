@@ -4002,6 +4002,11 @@ SherpaOnnxCreateOfflineSpeechDenoiserOHOS(
 
   auto sd_config = GetOfflineSpeechDenoiserConfig(config);
 
+  if (!sd_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   SherpaOnnxOfflineSpeechDenoiser *sd = new SherpaOnnxOfflineSpeechDenoiser;
 
   try {
@@ -4030,6 +4035,11 @@ const SherpaOnnxOnlineSpeechDenoiser *SherpaOnnxCreateOnlineSpeechDenoiserOHOS(
 
   auto sd_config = GetOnlineSpeechDenoiserConfig(config);
 
+  if (!sd_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   auto *sd = new SherpaOnnxOnlineSpeechDenoiser;
   try {
     sd->impl =
@@ -4053,6 +4063,11 @@ const SherpaOnnxOnlineRecognizer *SherpaOnnxCreateOnlineRecognizerOHOS(
 
   sherpa_onnx::OnlineRecognizerConfig recognizer_config =
       GetOnlineRecognizerConfig(config);
+
+  if (!recognizer_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config!");
+    return nullptr;
+  }
 
   SherpaOnnxOnlineRecognizer *recognizer = new SherpaOnnxOnlineRecognizer;
 
@@ -4080,6 +4095,12 @@ const SherpaOnnxOnlinePunctuation *SherpaOnnxCreateOnlinePunctuationOHOS(
   }
 
   auto punctuation_config = GetOnlinePunctuationConfig(config);
+
+  if (!punctuation_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   auto *p = new SherpaOnnxOnlinePunctuation;
   try {
     p->impl = std::make_unique<sherpa_onnx::OnlinePunctuation>(
@@ -4102,6 +4123,11 @@ const SherpaOnnxOfflineRecognizer *SherpaOnnxCreateOfflineRecognizerOHOS(
 
   sherpa_onnx::OfflineRecognizerConfig recognizer_config =
       GetOfflineRecognizerConfig(config);
+
+  if (!recognizer_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
 
   SherpaOnnxOfflineRecognizer *recognizer = new SherpaOnnxOfflineRecognizer;
 
@@ -4163,6 +4189,11 @@ SherpaOnnxCreateSpeakerEmbeddingExtractorOHOS(
 
   auto c = GetSpeakerEmbeddingExtractorConfig(config);
 
+  if (!c.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config!");
+    return nullptr;
+  }
+
   auto p = new SherpaOnnxSpeakerEmbeddingExtractor;
 
   try {
@@ -4184,6 +4215,11 @@ const SherpaOnnxKeywordSpotter *SherpaOnnxCreateKeywordSpotterOHOS(
   }
 
   auto spotter_config = GetKeywordSpotterConfig(config);
+
+  if (!spotter_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config!");
+    return nullptr;
+  }
 
   SherpaOnnxKeywordSpotter *spotter = new SherpaOnnxKeywordSpotter;
 
@@ -4207,6 +4243,11 @@ const SherpaOnnxOfflineTts *SherpaOnnxCreateOfflineTtsOHOS(
   }
 
   auto tts_config = GetOfflineTtsConfig(config);
+
+  if (!tts_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
 
   SherpaOnnxOfflineTts *tts = new SherpaOnnxOfflineTts;
 
@@ -4246,6 +4287,11 @@ const SherpaOnnxOfflinePunctuation *SherpaOnnxCreateOfflinePunctuationOHOS(
     return nullptr;
   }
 
+  if (!c.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
+
   auto *punct = new SherpaOnnxOfflinePunctuation;
   try {
     punct->impl = std::make_unique<sherpa_onnx::OfflinePunctuation>(mgr, c);
@@ -4269,6 +4315,11 @@ SherpaOnnxCreateOfflineSpeakerDiarizationOHOS(
   }
 
   auto sd_config = GetOfflineSpeakerDiarizationConfig(config);
+
+  if (!sd_config.Validate(mgr)) {
+    SHERPA_ONNX_LOGE("Errors in config");
+    return nullptr;
+  }
 
   SherpaOnnxOfflineSpeakerDiarization *sd =
       new SherpaOnnxOfflineSpeakerDiarization;
