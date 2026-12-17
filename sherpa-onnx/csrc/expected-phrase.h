@@ -25,14 +25,13 @@ class ExpectedPhrase {
     }
   }
 
-  int32_t Next() const { return tokens_.empty() ? -1 : tokens_[matched_]; }
+  int32_t Next() const {
+    return matched_ < tokens_.size() ? tokens_[matched_] : -1;
+  }
 
   void Advance(int32_t token) {
-    if (!tokens_.empty()) {
+    if (matched_ < tokens_.size()) {
       matched_ = Match(matched_, token);
-      if (matched_ == tokens_.size()) {
-        matched_ = prefix_.back();
-      }
     }
   }
 

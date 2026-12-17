@@ -19,7 +19,18 @@ TEST(ExpectedPhrase, RetainsAnOverlappingPrefix) {
   }
   EXPECT_EQ(hint.Next(), 3);
   hint.Advance(3);
-  EXPECT_EQ(hint.Next(), 1);
+  EXPECT_EQ(hint.Next(), -1);
+}
+
+TEST(ExpectedPhrase, StopsBoostingAfterTheFirstCompleteMatch) {
+  ExpectedPhrase hint({1, 2, 1}, 2, 2);
+  const float logits[] = {3, 2, 1, 0};
+  EXPECT_EQ(hint.Select(logits, 4, 0, 3), 1);
+  for (int32_t token : {1, 2, 1, 1, 2}) {
+    hint.Advance(token);
+  }
+  EXPECT_EQ(hint.Next(), -1);
+  EXPECT_EQ(hint.Select(logits, 4, 0, 3), 0);
 }
 
 TEST(ExpectedPhrase, BoostsOnlyEligibleNonblankCandidates) {
