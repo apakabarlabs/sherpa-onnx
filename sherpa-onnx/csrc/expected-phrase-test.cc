@@ -79,7 +79,11 @@ TEST(ExpectedPhrase, MatchesSentencePieceWithAnUnknownMergePartAndNul) {
   EXPECT_EQ(EncodeExpectedPhrase("x", tokens), (std::vector<int32_t>{2}));
   EXPECT_EQ(EncodeExpectedPhrase(std::string("\0s", 2), tokens),
             (std::vector<int32_t>{1, 0, 3}));
-  EXPECT_TRUE(EncodeExpectedPhrase("  \t", tokens).empty());
+  EXPECT_EQ(EncodeExpectedPhrase("\u0085", tokens),
+            (std::vector<int32_t>{1, 0}));
+  for (const auto *empty : {"", "  ", "  \t", "\u2581", "\u200b"}) {
+    EXPECT_TRUE(EncodeExpectedPhrase(empty, tokens).empty());
+  }
 }
 
 TEST(ExpectedPhrase, TokenizesWithUltraBoundariesAndUnknownRuns) {
