@@ -6,6 +6,7 @@
 
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -105,12 +106,13 @@ std::vector<int32_t> EncodeExpectedPhrase(const std::string &text,
   const auto size = utf8proc_map(
       reinterpret_cast<const utf8proc_uint8_t *>(text.data()), text.size(),
       &normalized, options);
+  const std::unique_ptr<utf8proc_uint8_t, decltype(&std::free)> storage(
+      normalized, &std::free);
   if (size < 0) {
     return {};
   }
   const auto scalars = Utf8ToUtf32(
-      std::string(reinterpret_cast<const char *>(normalized), size));
-  std::free(normalized);
+      std::string(reinterpret_cast<const char *>(storage.get()), size));
 
   const int32_t unknown = symbols["<unk>"];
   std::vector<int32_t> output;
