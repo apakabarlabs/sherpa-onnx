@@ -175,8 +175,9 @@ SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_top_k", "8");
 @endcode
 
 The phrase is UTF-8 text. A zero bonus uses ordinary greedy decoding. A
-positive bonus can change a nonblank selection only to a candidate in the
-unbiased top-K list. The duration at that step is selected independently.
+positive bonus can change a nonblank selection only to a candidate among
+the joint's raw top 64 and within top-K after masking. The duration at that
+step is selected independently.
 
 @section offline_asr_giga_am GigaAM v2 (NeMo Transducer, Russian)
 

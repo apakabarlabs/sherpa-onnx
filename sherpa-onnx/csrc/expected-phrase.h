@@ -13,6 +13,8 @@
 
 namespace sherpa_onnx {
 
+constexpr int32_t kExpectedPhraseJointCandidates = 64;
+
 class ExpectedPhrase {
  public:
   ExpectedPhrase(std::vector<int32_t> tokens, float bonus, int32_t top_k)
@@ -35,8 +37,8 @@ class ExpectedPhrase {
     }
   }
 
-  int32_t Select(const float *logits, int32_t vocab_size, int32_t winner,
-                 int32_t blank) const {
+  int32_t Select(const float *raw_logits, const float *logits,
+                 int32_t vocab_size, int32_t winner, int32_t blank) const {
     const int32_t candidate = Next();
     if (bonus_ <= 0 || top_k_ <= 1 || winner == blank || candidate < 0 ||
         candidate >= vocab_size || candidate == blank || candidate == winner) {
@@ -48,19 +50,29 @@ class ExpectedPhrase {
       return winner;
     }
 
-    // The rank of one candidate is enough. Match argmax's lower-ID tie break.
-    int32_t ahead = 0;
+    int32_t raw_ahead = 0;
+    int32_t eligible_ahead = 0;
     for (int32_t id = 0; id < vocab_size; ++id) {
-      if (logits[id] > score || (logits[id] == score && id < candidate)) {
-        if (++ahead == top_k_) {
-          return winner;
-        }
+      if (Ahead(raw_logits, id, candidate) &&
+          ++raw_ahead == kExpectedPhraseJointCandidates) {
+        return winner;
+      }
+      // Only the blank can be demoted and script masking never promotes a
+      // token. Every remaining token ahead of a top-64 candidate was in top-64.
+      if (std::isfinite(logits[id]) && Ahead(logits, id, candidate) &&
+          ++eligible_ahead == top_k_) {
+        return winner;
       }
     }
     return candidate;
   }
 
  private:
+  static bool Ahead(const float *logits, int32_t id, int32_t candidate) {
+    return logits[id] > logits[candidate] ||
+           (logits[id] == logits[candidate] && id < candidate);
+  }
+
   std::size_t Match(std::size_t length, int32_t token) const {
     while (length > 0 && tokens_[length] != token) {
       length = prefix_[length - 1];

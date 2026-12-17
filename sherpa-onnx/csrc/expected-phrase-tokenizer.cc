@@ -44,7 +44,8 @@ bool IsBoundary(char32_t ch) {
 }
 
 bool IsRemoved(char32_t ch) {
-  return ch < U'\t' || ch == U'\v' || (ch > U'\r' && ch < U' ') ||
+  return (ch > 0 && ch < U'\t') || ch == U'\v' ||
+         (ch > U'\r' && ch < U' ') ||
          ch == U'\u007f' || ch == U'\u008f' || ch == U'\u009f';
 }
 
@@ -61,10 +62,6 @@ void EncodeWord(const std::u32string &word, const SymbolTable &symbols,
         std::numeric_limits<int32_t>::max(), 0};
     std::size_t offset = pieces.size();
     for (std::size_t i = 0; i + 1 < pieces.size(); ++i) {
-      if (!symbols.Contains(Utf32ToUtf8(pieces[i])) ||
-          !symbols.Contains(Utf32ToUtf8(pieces[i + 1]))) {
-        continue;
-      }
       const auto merged = Utf32ToUtf8(pieces[i] + pieces[i + 1]);
       if (symbols.Contains(merged)) {
         // Ultra's export orders merges by result ID and then left-piece length.
@@ -117,13 +114,18 @@ std::vector<int32_t> EncodeExpectedPhrase(const std::string &text,
   const int32_t unknown = symbols["<unk>"];
   std::vector<int32_t> output;
   std::u32string word(1, kBoundary);
+  bool has_content = false;
   for (char32_t ch : scalars) {
     if (IsBoundary(ch)) {
       EncodeWord(word, symbols, unknown, &output);
       word.assign(1, kBoundary);
     } else if (!IsRemoved(ch)) {
+      has_content = true;
       word.push_back(ch);
     }
+  }
+  if (!has_content) {
+    return {};
   }
   EncodeWord(word, symbols, unknown, &output);
   return output;

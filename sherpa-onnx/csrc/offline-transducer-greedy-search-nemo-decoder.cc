@@ -157,6 +157,10 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     auto shape = logit.GetTensorTypeAndShapeInfo().GetShape();
 
     float *p_logit = logit.GetTensorMutableData<float>();
+    const bool has_candidate = hint && hint->Next() >= 0;
+    if (has_candidate) {
+      std::copy_n(p_logit, vocab_size, token_logits_copy.begin());
+    }
     if (blank_penalty > 0) {
       p_logit[blank_id] -= blank_penalty;
     }
@@ -172,8 +176,9 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     auto y = static_cast<int32_t>(std::distance(
         token_logits,
         std::max_element(token_logits, token_logits + vocab_size)));
-    if (hint) {
-      y = hint->Select(token_logits, vocab_size, y, blank_id);
+    if (has_candidate) {
+      y = hint->Select(token_logits_copy.data(), token_logits, vocab_size, y,
+                       blank_id);
     }
 
     // Apply LogSoftmax to token logits and get log probability
@@ -228,7 +233,8 @@ static std::optional<ExpectedPhrase> Hint(const OfflineStream &stream,
                                           const SymbolTable &symbols) {
   const float bonus = stream.GetOptionFloat("expected_phrase_bonus");
   const int32_t top_k = stream.GetOptionInt("expected_phrase_top_k");
-  if (!std::isfinite(bonus) || bonus <= 0 || top_k <= 1) {
+  if (!std::isfinite(bonus) || bonus <= 0 || top_k <= 1 ||
+      top_k > kExpectedPhraseJointCandidates) {
     return std::nullopt;
   }
   auto tokens =
