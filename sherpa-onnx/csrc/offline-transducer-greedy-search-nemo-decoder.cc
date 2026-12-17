@@ -5,12 +5,17 @@
 #include "sherpa-onnx/csrc/offline-transducer-greedy-search-nemo-decoder.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "sherpa-onnx/csrc/expected-phrase-tokenizer.h"
+#include "sherpa-onnx/csrc/expected-phrase.h"
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/math.h"
+#include "sherpa-onnx/csrc/offline-stream.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
 
 namespace sherpa_onnx {
@@ -117,7 +122,7 @@ static OfflineTransducerDecoderResult DecodeOne(
 static OfflineTransducerDecoderResult DecodeOneTDT(
     const float *p, int32_t num_rows, int32_t num_cols,
     OfflineTransducerNeMoModel *model, float blank_penalty,
-    const std::vector<float> &outside_script) {
+    const std::vector<float> &outside_script, ExpectedPhrase *hint) {
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -167,6 +172,9 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     auto y = static_cast<int32_t>(std::distance(
         token_logits,
         std::max_element(token_logits, token_logits + vocab_size)));
+    if (hint) {
+      y = hint->Select(token_logits, vocab_size, y, blank_id);
+    }
 
     // Apply LogSoftmax to token logits and get log probability
     std::copy(token_logits, token_logits + vocab_size,
@@ -180,6 +188,9 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
         std::max_element(duration_logits, duration_logits + num_durations)));
 
     if (y != blank_id) {
+      if (hint) {
+        hint->Advance(y);
+      }
       ans.tokens.push_back(y);
       ans.timestamps.push_back(t);
       ans.durations.push_back(skip);
@@ -213,10 +224,25 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
   return ans;
 }
 
+static std::optional<ExpectedPhrase> Hint(const OfflineStream &stream,
+                                          const SymbolTable &symbols) {
+  const float bonus = stream.GetOptionFloat("expected_phrase_bonus");
+  const int32_t top_k = stream.GetOptionInt("expected_phrase_top_k");
+  if (!std::isfinite(bonus) || bonus <= 0 || top_k <= 1) {
+    return std::nullopt;
+  }
+  auto tokens =
+      EncodeExpectedPhrase(stream.GetOption("expected_phrase"), symbols);
+  if (tokens.empty()) {
+    return std::nullopt;
+  }
+  return ExpectedPhrase(std::move(tokens), bonus, top_k);
+}
+
 std::vector<OfflineTransducerDecoderResult>
 OfflineTransducerGreedySearchNeMoDecoder::Decode(
     Ort::Value encoder_out, Ort::Value encoder_out_length,
-    OfflineStream ** /*ss = nullptr*/, int32_t /*n= 0*/) {
+    OfflineStream **ss, int32_t n) {
   auto shape = encoder_out.GetTensorTypeAndShapeInfo().GetShape();
 
   int32_t batch_size = static_cast<int32_t>(shape[0]);
@@ -243,8 +269,11 @@ OfflineTransducerGreedySearchNeMoDecoder::Decode(
                            : encoder_out_length.GetTensorData<int64_t>()[i];
 
     if (is_tdt_) {
+      auto hint = ss && i < n && ss[i] && symbols_
+                      ? Hint(*ss[i], *symbols_)
+                      : std::nullopt;
       ans[i] = DecodeOneTDT(this_p, this_len, dim2, model_, blank_penalty_,
-                            outside_script_);
+                            outside_script_, hint ? &*hint : nullptr);
     } else {
       ans[i] = DecodeOne(this_p, this_len, dim2, model_, blank_penalty_,
                          outside_script_);

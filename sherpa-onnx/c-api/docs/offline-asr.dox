@@ -165,6 +165,19 @@ Model package: `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`
 
 Example source: [nemo-parakeet-c-api.c](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/nemo-parakeet-c-api.c)
 
+For greedy Parakeet TDT with the Ultra tokenizer, a caller can optionally
+bias one stream toward an expected phrase before decoding:
+
+@code
+SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase", "Vivo en Medellín.");
+SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_bonus", "0.5");
+SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_top_k", "8");
+@endcode
+
+The phrase is UTF-8 text. A zero bonus uses ordinary greedy decoding. A
+positive bonus can change a nonblank selection only to a candidate in the
+unbiased top-K list. The duration at that step is selected independently.
+
 @section offline_asr_giga_am GigaAM v2 (NeMo Transducer, Russian)
 
 GigaAM v2 is a NeMo transducer model for Russian speech recognition.

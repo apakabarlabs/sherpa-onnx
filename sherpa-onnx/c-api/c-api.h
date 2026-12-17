@@ -1449,6 +1449,12 @@ SHERPA_ONNX_API void SherpaOnnxAcceptWaveformOffline(
 /**
  * @brief Set a per-stream runtime option.
  *
+ * Parakeet NeMo TDT greedy decoding accepts `expected_phrase` (UTF-8 text),
+ * `expected_phrase_bonus` (positive logit bonus), and
+ * `expected_phrase_top_k` (candidate limit). Set them before decoding the
+ * stream. A missing phrase, zero bonus, or candidate limit below 2 leaves the
+ * ordinary decoder path in use.
+ *
  * @param stream An offline stream returned by a stream creation function.
  * @param key Option name.
  * @param value Option value represented as text.

@@ -53,7 +53,7 @@ class OfflineRecognizerTransducerNeMoImpl : public OfflineRecognizerImpl {
     if (config_.decoding_method == "greedy_search") {
       decoder_ = std::make_unique<OfflineTransducerGreedySearchNeMoDecoder>(
           model_.get(), config_.blank_penalty, model_->IsTDT(),
-          OutsideScript());
+          OutsideScript(), &symbol_table_);
     } else if (config_.decoding_method == "modified_beam_search") {
       // Initialize BPE encoder if provided
       if (!config_.model_config.bpe_vocab.empty()) {
@@ -94,7 +94,7 @@ class OfflineRecognizerTransducerNeMoImpl : public OfflineRecognizerImpl {
     if (config_.decoding_method == "greedy_search") {
       decoder_ = std::make_unique<OfflineTransducerGreedySearchNeMoDecoder>(
           model_.get(), config_.blank_penalty, model_->IsTDT(),
-          OutsideScript());
+          OutsideScript(), &symbol_table_);
     } else if (config_.decoding_method == "modified_beam_search") {
       // Initialize BPE encoder if provided
       if (!config_.model_config.bpe_vocab.empty()) {
@@ -253,7 +253,7 @@ class OfflineRecognizerTransducerNeMoImpl : public OfflineRecognizerImpl {
     if (config_.decoding_method == "greedy_search") {
       decoder_ = std::make_unique<OfflineTransducerGreedySearchNeMoDecoder>(
           model_.get(), config_.blank_penalty, model_->IsTDT(),
-          OutsideScript());
+          OutsideScript(), &symbol_table_);
     } else if (config_.decoding_method == "modified_beam_search") {
       decoder_ =
           std::make_unique<OfflineTransducerModifiedBeamSearchNeMoDecoder>(

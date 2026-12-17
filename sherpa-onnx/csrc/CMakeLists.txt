@@ -91,6 +91,7 @@ set(sources
   offline-telespeech-ctc-model.cc
   offline-transducer-greedy-search-decoder.cc
   offline-transducer-greedy-search-nemo-decoder.cc
+  expected-phrase-tokenizer.cc
   offline-transducer-model-config.cc
   offline-transducer-model.cc
   offline-transducer-modified-beam-search-decoder.cc
@@ -884,6 +885,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     text-utils-test.cc
     text2token-test.cc
     token-script-test.cc
+    expected-phrase-test.cc
     transpose-test.cc
     unbind-test.cc
     utfcpp-test.cc
