@@ -32,6 +32,11 @@ jobs:
     name: build ${{ inputs.os }} ${{ inputs.python-version }} ${{ inputs.arch }}
     runs-on: ${{ inputs.os }}
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -223,6 +228,11 @@ jobs:
           - fa
 
     steps:
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - uses: actions/checkout@v7
 
       - name: Setup Python
@@ -362,6 +372,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && matrix.group == 'misc'
         with:
+          name: offline-speech-enhancement-voxlock-set-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
+          path: offline-speech-enhancement-voxlock-set-voice-sample
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.group == 'misc'
+        with:
           name: online-speech-enhancement-voxlock-${{ inputs.os }}-${{ inputs.python-version }}
           path: online-speech-enhancement-voxlock
 
@@ -370,3 +386,9 @@ jobs:
         with:
           name: online-speech-enhancement-voxlock-with-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
           path: online-speech-enhancement-voxlock-with-voice-sample
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.group == 'misc'
+        with:
+          name: online-speech-enhancement-voxlock-set-voice-sample-${{ inputs.os }}-${{ inputs.python-version }}
+          path: online-speech-enhancement-voxlock-set-voice-sample
