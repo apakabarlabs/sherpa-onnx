@@ -5,6 +5,7 @@
 #ifndef SHERPA_ONNX_CSRC_EXPECTED_PHRASE_H_
 #define SHERPA_ONNX_CSRC_EXPECTED_PHRASE_H_
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,9 @@
 #include <vector>
 
 namespace sherpa_onnx {
+
+class OfflineStream;
+class SymbolTable;
 
 constexpr int32_t kExpectedPhraseJointCandidates = 64;
 
@@ -88,6 +92,45 @@ class ExpectedPhrase {
   float bonus_;
   int32_t top_k_;
   std::size_t matched_ = 0;
+};
+
+class ExpectedPhrases {
+ public:
+  ExpectedPhrases() = default;
+  ExpectedPhrases(const OfflineStream &stream, const SymbolTable &symbols);
+
+  bool HasCandidate() const {
+    return std::any_of(phrases_.begin(), phrases_.end(),
+                       [](const ExpectedPhrase &phrase) {
+                         return phrase.Next() >= 0;
+                       });
+  }
+
+  void Advance(int32_t token) {
+    for (auto &phrase : phrases_) {
+      phrase.Advance(token);
+    }
+  }
+
+  int32_t Select(const float *raw_logits, const float *logits,
+                 int32_t vocab_size, int32_t winner, int32_t blank) const {
+    int32_t best = winner;
+    for (const auto &phrase : phrases_) {
+      if (phrase.Next() == winner) {
+        return winner;
+      }
+      const int32_t candidate =
+          phrase.Select(raw_logits, logits, vocab_size, winner, blank);
+      if (candidate != winner &&
+          (best == winner || raw_logits[candidate] > raw_logits[best])) {
+        best = candidate;
+      }
+    }
+    return best;
+  }
+
+ private:
+  std::vector<ExpectedPhrase> phrases_;
 };
 
 }  // namespace sherpa_onnx

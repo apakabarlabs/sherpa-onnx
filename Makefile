@@ -7,17 +7,36 @@
 BUILD ?= build
 PARAKEET := sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
 MODEL ?= $(BUILD)/models/$(PARAKEET)
-TESTS := token-script-test offline-stream-nemo-log-floor-test offline-recognizer-transducer-nemo-script-test c-api-script-test
+MODEL_TESTS := offline-recognizer-transducer-nemo-script-test c-api-script-test
+TESTS := expected-phrase-test token-script-test offline-stream-nemo-log-floor-test $(MODEL_TESTS)
+SELECTED := $(if $(TEST),$(basename $(notdir $(TEST))),$(TESTS))
+ifneq ($(filter-out $(TESTS),$(SELECTED)),)
+$(error Unknown test in $(SELECTED))
+endif
 
-.PHONY: test model
+.PHONY: test test-run test-build configure lint cpplint model
 
-test: model
-	cmake -S . -B $(BUILD) -D SHERPA_ONNX_ENABLE_TESTS=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON
-	cmake --build $(BUILD) --target $(TESTS) -j $$(( ($$(getconf _NPROCESSORS_ONLN) + 1) / 2 ))
-	$(BUILD)/bin/token-script-test
-	$(BUILD)/bin/offline-stream-nemo-log-floor-test
-	SHERPA_ONNX_NEMO_TRANSDUCER_DIR="$(abspath $(MODEL))" $(BUILD)/bin/offline-recognizer-transducer-nemo-script-test
-	SHERPA_ONNX_NEMO_TRANSDUCER_DIR="$(abspath $(MODEL))" $(BUILD)/bin/c-api-script-test
+test:
+	time-limit 560 $(MAKE) test-run
+
+configure:
+	cmake -S . -B $(BUILD) -D SHERPA_ONNX_ENABLE_TESTS=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON \
+		-D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D SHERPA_ONNX_TIDY_SHARD="$(TIDY_SHARD)"
+
+test-build: configure
+	cmake --build $(BUILD) --target $(SELECTED) -j $$(( ($$(getconf _NPROCESSORS_ONLN) + 1) / 2 ))
+
+test-run: test-build $(if $(filter $(MODEL_TESTS),$(SELECTED)),model)
+	@set -e; for name in $(SELECTED); do \
+		SHERPA_ONNX_NEMO_TRANSDUCER_DIR="$(abspath $(MODEL))" \
+			ctest --test-dir $(BUILD) --output-on-failure --no-tests=error -R "^$$name\$$"; \
+	done
+
+cpplint:
+	./scripts/check_style_cpplint.sh 1
+
+lint: cpplint configure
+	cmake --build $(BUILD) --target check
 
 model:
 	@test -f "$(MODEL)/tokens.txt" || { \

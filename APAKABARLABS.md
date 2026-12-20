@@ -103,7 +103,12 @@ The measurement CLI in flowbot (`studio/asr_nbest.cc`) exposes this as JSONL.
 
 ## Checks
 
-`make test` builds and runs the tests of our changes: `token-script-test`,
+`make test TEST=expected-phrase-test` checks the Parakeet TDT phrase options
+without downloading a model. The [offline ASR guide](https://github.com/apakabarlabs/sherpa-onnx/blob/keep-to-the-script/sherpa-onnx/c-api/docs/offline-asr.dox)
+shows how to pass multiple variants.
+
+`make test` uses [time-limit](https://github.com/botforge-pro/time-limit)
+and also runs `token-script-test`,
 `offline-stream-nemo-log-floor-test`, and `offline-recognizer-transducer-nemo-script-test`
 and `c-api-script-test`, which hear the English recording that comes with
 `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. It fetches that model unless

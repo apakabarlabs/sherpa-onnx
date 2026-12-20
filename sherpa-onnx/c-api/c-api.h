@@ -1450,10 +1450,10 @@ SHERPA_ONNX_API void SherpaOnnxAcceptWaveformOffline(
  * @brief Set a per-stream runtime option.
  *
  * Parakeet NeMo TDT greedy decoding accepts `expected_phrase` (UTF-8 text),
- * `expected_phrase_bonus` (positive logit bonus), and
- * `expected_phrase_top_k` (candidate limit). Set them before decoding the
- * stream. A missing phrase, zero bonus, or candidate limit below 2 leaves the
- * ordinary decoder path in use.
+ * followed by optional variants `expected_phrase_1`, `expected_phrase_2`,
+ * and so on until the first missing or empty value. Set a shared positive
+ * `expected_phrase_bonus` and `expected_phrase_top_k` (2 through 64) before
+ * decoding. Without the first phrase or valid settings, decoding is unbiased.
  *
  * @param stream An offline stream returned by a stream creation function.
  * @param key Option name.
@@ -2397,7 +2397,8 @@ SHERPA_ONNX_API void SherpaOnnxVoiceActivityDetectorFlushWithStream(
  * SherpaOnnxOnlineStreamAcceptWaveform() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOnlineStreamAcceptWaveform() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOnlineStreamAcceptWaveform() instead")
 void SherpaOnnxVoiceActivityDetectorAcceptWaveform(
     const SherpaOnnxVoiceActivityDetector *p,
     const float *samples,
@@ -2414,7 +2415,8 @@ void SherpaOnnxVoiceActivityDetectorAcceptWaveform(
  * SherpaOnnxVoiceActivityDetectorEmptyWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorEmptyWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorEmptyWithStream() instead")
 int32_t SherpaOnnxVoiceActivityDetectorEmpty(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2429,7 +2431,8 @@ int32_t SherpaOnnxVoiceActivityDetectorEmpty(
  * SherpaOnnxVoiceActivityDetectorDetectedWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorDetectedWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorDetectedWithStream() instead")
 int32_t SherpaOnnxVoiceActivityDetectorDetected(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2454,7 +2457,8 @@ int32_t SherpaOnnxVoiceActivityDetectorDetected(
  * SherpaOnnxVoiceActivityDetectorPopWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorPopWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorPopWithStream() instead")
 void SherpaOnnxVoiceActivityDetectorPop(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2468,7 +2472,8 @@ void SherpaOnnxVoiceActivityDetectorPop(
  * SherpaOnnxVoiceActivityDetectorClearWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorClearWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorClearWithStream() instead")
 void SherpaOnnxVoiceActivityDetectorClear(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2497,7 +2502,8 @@ void SherpaOnnxVoiceActivityDetectorClear(
  * SherpaOnnxVoiceActivityDetectorFrontWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorFrontWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorFrontWithStream() instead")
 const SherpaOnnxSpeechSegment *SherpaOnnxVoiceActivityDetectorFront(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2521,7 +2527,8 @@ SHERPA_ONNX_API void SherpaOnnxDestroySpeechSegment(
  * SherpaOnnxVoiceActivityDetectorResetWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorResetWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorResetWithStream() instead")
 void SherpaOnnxVoiceActivityDetectorReset(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2541,7 +2548,8 @@ void SherpaOnnxVoiceActivityDetectorReset(
  * SherpaOnnxVoiceActivityDetectorFlushWithStream() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxVoiceActivityDetectorFlushWithStream() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxVoiceActivityDetectorFlushWithStream() instead")
 void SherpaOnnxVoiceActivityDetectorFlush(
     const SherpaOnnxVoiceActivityDetector *p
 );
@@ -2942,7 +2950,8 @@ SHERPA_ONNX_API void SherpaOnnxDestroyOfflineTtsLang(const char *s);
  * @see SherpaOnnxDestroyOfflineTtsGeneratedAudio, SherpaOnnxGenerationConfig
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
 const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerate(
     const SherpaOnnxOfflineTts *tts,
     const char *text,
@@ -2969,7 +2978,8 @@ const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerate(
  *         SherpaOnnxDestroyOfflineTtsGeneratedAudio().
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
 const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallback(
     const SherpaOnnxOfflineTts *tts,
     const char *text,
@@ -3004,8 +3014,10 @@ const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallback(
  * @endcode
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
-const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallback(
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *
+SherpaOnnxOfflineTtsGenerateWithProgressCallback(
     const SherpaOnnxOfflineTts *tts,
     const char *text,
     int32_t sid,
@@ -3029,8 +3041,10 @@ const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallback
  *         SherpaOnnxDestroyOfflineTtsGeneratedAudio().
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
-const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallbackWithArg(
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+const SherpaOnnxGeneratedAudio *
+SherpaOnnxOfflineTtsGenerateWithProgressCallbackWithArg(
     const SherpaOnnxOfflineTts *tts,
     const char *text,
     int32_t sid,
@@ -3056,7 +3070,8 @@ const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithProgressCallback
  *         SherpaOnnxDestroyOfflineTtsGeneratedAudio().
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
 const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallbackWithArg(
     const SherpaOnnxOfflineTts *tts,
     const char *text,
@@ -3073,7 +3088,8 @@ const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithCallbackWithArg(
  * Use SherpaOnnxOfflineTtsGenerateWithConfig() instead.
  */
 // clang-format off
-SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED("Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
+SHERPA_ONNX_API SHERPA_ONNX_DEPRECATED(
+    "Use SherpaOnnxOfflineTtsGenerateWithConfig() instead")
 const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateWithZipvoice(
     const SherpaOnnxOfflineTts *tts,
     const char *text,

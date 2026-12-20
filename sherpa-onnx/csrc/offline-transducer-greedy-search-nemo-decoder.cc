@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
-#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -46,7 +46,9 @@ static std::pair<Ort::Value, Ort::Value> BuildDecoderInput(
 // speech is read in, so that the best of the alphabet's own tokens is taken.
 static void KeepToTheScript(float *p_logit, int32_t vocab_size,
                             const std::vector<float> &outside_script) {
-  if (outside_script.empty()) return;
+  if (outside_script.empty()) {
+    return;
+  }
 
   for (int32_t i = 0; i != vocab_size; ++i) {
     p_logit[i] += outside_script[i];
@@ -122,7 +124,7 @@ static OfflineTransducerDecoderResult DecodeOne(
 static OfflineTransducerDecoderResult DecodeOneTDT(
     const float *p, int32_t num_rows, int32_t num_cols,
     OfflineTransducerNeMoModel *model, float blank_penalty,
-    const std::vector<float> &outside_script, ExpectedPhrase *hint) {
+    const std::vector<float> &outside_script, ExpectedPhrases hint) {
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -157,7 +159,7 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     auto shape = logit.GetTensorTypeAndShapeInfo().GetShape();
 
     float *p_logit = logit.GetTensorMutableData<float>();
-    const bool has_candidate = hint && hint->Next() >= 0;
+    const bool has_candidate = hint.HasCandidate();
     if (has_candidate) {
       std::copy_n(p_logit, vocab_size, token_logits_copy.begin());
     }
@@ -177,8 +179,8 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
         token_logits,
         std::max_element(token_logits, token_logits + vocab_size)));
     if (has_candidate) {
-      y = hint->Select(token_logits_copy.data(), token_logits, vocab_size, y,
-                       blank_id);
+      y = hint.Select(token_logits_copy.data(), token_logits, vocab_size, y,
+                      blank_id);
     }
 
     // Apply LogSoftmax to token logits and get log probability
@@ -193,9 +195,7 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
         std::max_element(duration_logits, duration_logits + num_durations)));
 
     if (y != blank_id) {
-      if (hint) {
-        hint->Advance(y);
-      }
+      hint.Advance(y);
       ans.tokens.push_back(y);
       ans.timestamps.push_back(t);
       ans.durations.push_back(skip);
@@ -229,20 +229,27 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
   return ans;
 }
 
-static std::optional<ExpectedPhrase> Hint(const OfflineStream &stream,
-                                          const SymbolTable &symbols) {
+ExpectedPhrases::ExpectedPhrases(const OfflineStream &stream,
+                                 const SymbolTable &symbols) {
   const float bonus = stream.GetOptionFloat("expected_phrase_bonus");
   const int32_t top_k = stream.GetOptionInt("expected_phrase_top_k");
   if (!std::isfinite(bonus) || bonus <= 0 || top_k <= 1 ||
       top_k > kExpectedPhraseJointCandidates) {
-    return std::nullopt;
+    return;
   }
-  auto tokens =
-      EncodeExpectedPhrase(stream.GetOption("expected_phrase"), symbols);
-  if (tokens.empty()) {
-    return std::nullopt;
+
+  std::string key = "expected_phrase";
+  for (std::size_t i = 1; ; ++i) {
+    const auto &text = stream.GetOption(key);
+    if (text.empty()) {
+      break;
+    }
+    auto tokens = EncodeExpectedPhrase(text, symbols);
+    if (!tokens.empty()) {
+      phrases_.emplace_back(std::move(tokens), bonus, top_k);
+    }
+    key = "expected_phrase_" + std::to_string(i);
   }
-  return ExpectedPhrase(std::move(tokens), bonus, top_k);
 }
 
 std::vector<OfflineTransducerDecoderResult>
@@ -276,10 +283,10 @@ OfflineTransducerGreedySearchNeMoDecoder::Decode(
 
     if (is_tdt_) {
       auto hint = ss && i < n && ss[i] && symbols_
-                      ? Hint(*ss[i], *symbols_)
-                      : std::nullopt;
+                      ? ExpectedPhrases(*ss[i], *symbols_)
+                      : ExpectedPhrases();
       ans[i] = DecodeOneTDT(this_p, this_len, dim2, model_, blank_penalty_,
-                            outside_script_, hint ? &*hint : nullptr);
+                            outside_script_, std::move(hint));
     } else {
       ans[i] = DecodeOne(this_p, this_len, dim2, model_, blank_penalty_,
                          outside_script_);

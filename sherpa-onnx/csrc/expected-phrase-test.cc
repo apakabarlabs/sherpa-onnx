@@ -11,9 +11,73 @@
 
 #include "gtest/gtest.h"
 #include "sherpa-onnx/csrc/expected-phrase-tokenizer.h"
+#include "sherpa-onnx/csrc/offline-stream.h"
 #include "sherpa-onnx/csrc/symbol-table.h"
 
 namespace sherpa_onnx {
+
+class ExpectedPhrasesTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    stream.SetOption("expected_phrase", "a");
+    stream.SetOption("expected_phrase_1", "b");
+    stream.SetOption("expected_phrase_2", "c");
+    stream.SetOption("expected_phrase_bonus", "3");
+    stream.SetOption("expected_phrase_top_k", "4");
+  }
+
+  OfflineStream stream{FeatureExtractorConfig{}};
+  const SymbolTable symbols{"<unk> 0\n▁ 1\n▁a 2\n▁b 3\n▁c 4\n", false};
+};
+
+TEST_F(ExpectedPhrasesTest, SelectsHighestScoreAndKeepsFirstVariantOnTies) {
+  const ExpectedPhrases hints(stream, symbols);
+  float logits[] = {5, 0, 3, 4, 4, 0};
+  EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5), 3);
+  logits[4] = 4.5f;
+  EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5), 4);
+  logits[4] = 6;
+  EXPECT_EQ(hints.Select(logits, logits, 6, 4, 5), 4);
+}
+
+TEST_F(ExpectedPhrasesTest, StopsAtAnEmptyOrMissingOption) {
+  const float logits[] = {5, 0, 3, 3, 4, 0};
+  stream.SetOption("expected_phrase_1", "");
+  const ExpectedPhrases hints(stream, symbols);
+  EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5), 2);
+  stream.SetOption("expected_phrase", "");
+  EXPECT_FALSE(ExpectedPhrases(stream, symbols).HasCandidate());
+  OfflineStream other{FeatureExtractorConfig{}};
+  other.SetOption("expected_phrase_1", "b");
+  other.SetOption("expected_phrase_bonus", "3");
+  other.SetOption("expected_phrase_top_k", "4");
+  EXPECT_FALSE(ExpectedPhrases(other, symbols).HasCandidate());
+}
+
+TEST_F(ExpectedPhrasesTest, AdvancesEveryVariantAndFinishesIndependently) {
+  stream.SetOption("expected_phrase_1", "a b");
+  stream.SetOption("expected_phrase_2", "a b c");
+  ExpectedPhrases hints(stream, symbols);
+  const float logits[] = {5, 0, 4, 4, 4, 0};
+  for (int32_t token : {2, 3, 4}) {
+    ASSERT_TRUE(hints.HasCandidate());
+    ASSERT_EQ(hints.Select(logits, logits, 6, 0, 5), token);
+    hints.Advance(token);
+  }
+  EXPECT_FALSE(hints.HasCandidate());
+}
+
+TEST_F(ExpectedPhrasesTest, AppliesMaskTopKAndBonusToEveryVariant) {
+  const float raw[] = {5, 4, 1, 3, 4.5f, 0};
+  const float excluded = -std::numeric_limits<float>::infinity();
+  const float masked[] = {5, 4, 1, 3, excluded, 0};
+  stream.SetOption("expected_phrase_top_k", "2");
+  EXPECT_EQ(ExpectedPhrases(stream, symbols).Select(raw, masked, 6, 0, 5), 0);
+  stream.SetOption("expected_phrase_top_k", "3");
+  EXPECT_EQ(ExpectedPhrases(stream, symbols).Select(raw, masked, 6, 0, 5), 3);
+  stream.SetOption("expected_phrase_bonus", "2");
+  EXPECT_EQ(ExpectedPhrases(stream, symbols).Select(raw, masked, 6, 0, 5), 0);
+}
 
 TEST(ExpectedPhrase, RetainsAnOverlappingPrefix) {
   ExpectedPhrase hint({1, 2, 1, 2, 3}, 2.0f, 3);

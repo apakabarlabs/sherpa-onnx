@@ -9,6 +9,11 @@ for details.
 
 ## File descriptions
 
+- [nemo-parakeet-c-api.c](https://github.com/apakabarlabs/sherpa-onnx/blob/keep-to-the-script/c-api-examples/nemo-parakeet-c-api.c)
+  decodes a recording with Parakeet TDT. The
+  [offline ASR guide](https://github.com/apakabarlabs/sherpa-onnx/blob/keep-to-the-script/sherpa-onnx/c-api/docs/offline-asr.dox)
+  shows how to supply expected phrase variants for Ultra.
+
 - [vad-whisper-c-api.c](./vad-whisper-c-api.c),
   [vad-moonshine-c-api.c](./vad-moonshine-c-api.c), and
   [vad-sense-voice-c-api.c](./vad-sense-voice-c-api.c) combine VAD with offline
