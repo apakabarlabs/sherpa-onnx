@@ -4,6 +4,7 @@
 
 #include "sherpa-onnx/csrc/expected-phrase-tokenizer.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <limits>
 #include <memory>
@@ -50,7 +51,8 @@ bool IsRemoved(char32_t ch) {
 }
 
 void EncodeWord(const std::u32string &word, const SymbolTable &symbols,
-                int32_t unknown, std::vector<int32_t> *output) {
+                int32_t unknown, std::vector<int32_t> *output,
+                const std::string &mask, std::vector<bool> *unboosted) {
   std::vector<std::u32string> pieces;
   pieces.reserve(word.size());
   for (char32_t ch : word) {
@@ -79,13 +81,22 @@ void EncodeWord(const std::u32string &word, const SymbolTable &symbols,
     pieces.erase(pieces.begin() + offset + 1);
   }
 
+  std::size_t start = 0;
   for (const auto &piece : pieces) {
+    const auto end = start + piece.size();
+    const bool blocked = std::find(mask.begin() + start, mask.begin() + end,
+                                   '1') != mask.begin() + end;
+    start = end;
     const auto text = Utf32ToUtf8(piece);
     if (symbols.Contains(text)) {
       output->push_back(symbols[text]);
     } else if (output->empty() || output->back() != unknown) {
       output->push_back(unknown);
+    } else {
+      unboosted->back() = unboosted->back() || blocked;
+      continue;
     }
+    unboosted->push_back(blocked);
   }
 }
 
@@ -93,6 +104,14 @@ void EncodeWord(const std::u32string &word, const SymbolTable &symbols,
 
 std::vector<int32_t> EncodeExpectedPhrase(const std::string &text,
                                           const SymbolTable &symbols) {
+  std::vector<bool> unboosted;
+  return EncodeExpectedPhrase(text, symbols, "", &unboosted);
+}
+
+std::vector<int32_t> EncodeExpectedPhrase(
+    const std::string &text, const SymbolTable &symbols,
+    const std::string &mask, std::vector<bool> *unboosted) {
+  unboosted->clear();
   if (text.empty() || !symbols.Contains("<unk>") ||
       !symbols.Contains(Utf32ToUtf8(std::u32string(1, kBoundary)))) {
     return {};
@@ -110,24 +129,34 @@ std::vector<int32_t> EncodeExpectedPhrase(const std::string &text,
   }
   const auto scalars = Utf8ToUtf32(
       std::string(reinterpret_cast<const char *>(storage.get()), size));
+  if (!mask.empty() && (mask.size() != scalars.size() ||
+                        mask.find_first_not_of("01") != std::string::npos)) {
+    return {};
+  }
 
   const int32_t unknown = symbols["<unk>"];
   std::vector<int32_t> output;
   std::u32string word(1, kBoundary);
+  std::string word_mask(1, '0');
   bool has_content = false;
-  for (char32_t ch : scalars) {
+  for (std::size_t i = 0; i < scalars.size(); ++i) {
+    const auto ch = scalars[i];
+    const char bit = mask.empty() ? '0' : mask[i];
     if (IsBoundary(ch)) {
-      EncodeWord(word, symbols, unknown, &output);
+      EncodeWord(word, symbols, unknown, &output, word_mask, unboosted);
       word.assign(1, kBoundary);
+      word_mask.assign(1, bit);
     } else if (!IsRemoved(ch)) {
       has_content = true;
       word.push_back(ch);
+      word_mask.push_back(bit);
     }
   }
   if (!has_content) {
+    unboosted->clear();
     return {};
   }
-  EncodeWord(word, symbols, unknown, &output);
+  EncodeWord(word, symbols, unknown, &output, word_mask, unboosted);
   return output;
 }
 

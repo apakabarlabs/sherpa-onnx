@@ -21,11 +21,13 @@ constexpr int32_t kExpectedPhraseJointCandidates = 64;
 
 class ExpectedPhrase {
  public:
-  ExpectedPhrase(std::vector<int32_t> tokens, float bonus, int32_t top_k)
+  ExpectedPhrase(std::vector<int32_t> tokens, float bonus, int32_t top_k,
+                 std::vector<bool> unboosted = {})
       : tokens_(std::move(tokens)),
         prefix_(tokens_.size()),
         bonus_(bonus),
-        top_k_(top_k) {
+        top_k_(top_k),
+        unboosted_(std::move(unboosted)) {
     for (std::size_t i = 1; i < tokens_.size(); ++i) {
       prefix_[i] = Match(prefix_[i - 1], tokens_[i]);
     }
@@ -49,6 +51,11 @@ class ExpectedPhrase {
       return winner;
     }
 
+    // A natural match still advances the prefix even at an unboosted token.
+    if (!unboosted_.empty() &&
+        (matched_ >= unboosted_.size() || unboosted_[matched_])) {
+      return winner;
+    }
     const float score = logits[candidate];
     if (!std::isfinite(score) || score + bonus_ <= logits[winner]) {
       return winner;
@@ -91,6 +98,7 @@ class ExpectedPhrase {
   std::vector<std::size_t> prefix_;
   float bonus_;
   int32_t top_k_;
+  std::vector<bool> unboosted_;
   std::size_t matched_ = 0;
 };
 

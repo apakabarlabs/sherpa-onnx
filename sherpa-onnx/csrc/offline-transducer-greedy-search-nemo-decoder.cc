@@ -244,9 +244,13 @@ ExpectedPhrases::ExpectedPhrases(const OfflineStream &stream,
     if (text.empty()) {
       break;
     }
-    auto tokens = EncodeExpectedPhrase(text, symbols);
+    std::vector<bool> unboosted;
+    auto tokens = EncodeExpectedPhrase(text, symbols,
+                                       stream.GetOption(key + "_mask"),
+                                       &unboosted);
     if (!tokens.empty()) {
-      phrases_.emplace_back(std::move(tokens), bonus, top_k);
+      phrases_.emplace_back(std::move(tokens), bonus, top_k,
+                            std::move(unboosted));
     }
     key = "expected_phrase_" + std::to_string(i);
   }

@@ -4,6 +4,8 @@
 
 #include "sherpa-onnx/csrc/offline-stream.h"
 
+#include <string>
+
 #include "sherpa-onnx/jni/common.h"
 
 SHERPA_ONNX_EXTERN_C
@@ -29,10 +31,9 @@ JNIEXPORT void JNICALL Java_com_k2fsa_sherpa_onnx_OfflineStream_setOption(
     JNIEnv *env, jobject /*obj*/, jlong ptr, jstring key, jstring value) {
   auto stream = reinterpret_cast<sherpa_onnx::OfflineStream *>(ptr);
   const char *p_key = env->GetStringUTFChars(key, nullptr);
-  const char *p_value = env->GetStringUTFChars(value, nullptr);
-  stream->SetOption(p_key, p_value);
+  // Phrase masks index Unicode scalars, including supplementary characters.
+  stream->SetOption(p_key, JStringToUtf8(env, value));
   env->ReleaseStringUTFChars(key, p_key);
-  env->ReleaseStringUTFChars(value, p_value);
 }
 
 SHERPA_ONNX_EXTERN_C

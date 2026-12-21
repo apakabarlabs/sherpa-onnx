@@ -171,9 +171,16 @@ bias one stream toward one or more spellings of an expected phrase.
 @code
 SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase", "I have two cats.");
 SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_1", "I have 2 cats.");
+SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_mask", "0000000111000000");
+SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_1_mask", "00000001000000");
 SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_bonus", "0.5");
 SherpaOnnxOfflineStreamSetOption(stream, "expected_phrase_top_k", "8");
 @endcode
+
+Append `_mask` to a variant's key to withhold the bonus at selected positions.
+Use one ASCII 0 or 1 per Unicode scalar after NFKC normalization. A token
+overlapping a 1 can still win naturally and advance the match. An empty or
+absent mask allows the bonus everywhere. An invalid mask disables that variant.
 
 Set UTF-8 variants before decoding. Continue with `expected_phrase_2` and
 consecutive indices. The first missing or empty value ends the list.

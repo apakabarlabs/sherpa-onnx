@@ -40,6 +40,38 @@ TEST_F(ExpectedPhrasesTest, SelectsHighestScoreAndKeepsFirstVariantOnTies) {
   EXPECT_EQ(hints.Select(logits, logits, 6, 4, 5), 4);
 }
 
+TEST_F(ExpectedPhrasesTest, MaskedTokenNeedsNoHelpToAdvance) {
+  stream.SetOption("expected_phrase", "a b c");
+  stream.SetOption("expected_phrase_mask", "00100");
+  stream.SetOption("expected_phrase_1", "a c");
+  stream.SetOption("expected_phrase_1_mask", "001");
+  stream.SetOption("expected_phrase_2", "");
+  ExpectedPhrases hints(stream, symbols);
+  const float logits[] = {5, 0, 4, 4, 4, 0};
+  EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5), 2);
+  hints.Advance(2);
+  EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5), 0);
+  const float natural[] = {4, 0, 4, 5, 4, 0};
+  EXPECT_EQ(hints.Select(natural, natural, 6, 3, 5), 3);
+  hints.Advance(3);
+  EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5), 4);
+}
+
+TEST(ExpectedPhrase, MasksNormalizedScalarsAcrossPieceBoundaries) {
+  const SymbolTable symbols(
+      "<unk> 0\n▁ 1\n▁é 2\n1 3\n2 4\n▁d 5\no 6\ns 7\ndo 8\n▁do 9\n", false);
+  std::vector<bool> mask;
+  const auto tokens =
+      EncodeExpectedPhrase("e\u0301 １２ dos", symbols, "00110111", &mask);
+  EXPECT_EQ(tokens, (std::vector<int32_t>{2, 1, 3, 4, 9, 7}));
+  EXPECT_EQ(mask, (std::vector<bool>{false, false, true, true, true, true}));
+  EXPECT_EQ(EncodeExpectedPhrase("🦊🤷", symbols, "01", &mask),
+            (std::vector<int32_t>{1, 0}));
+  EXPECT_EQ(mask, (std::vector<bool>{false, true}));
+  EXPECT_TRUE(EncodeExpectedPhrase("12", symbols, "1", &mask).empty());
+  EXPECT_TRUE(EncodeExpectedPhrase("12", symbols, "1x", &mask).empty());
+}
+
 TEST_F(ExpectedPhrasesTest, StopsAtAnEmptyOrMissingOption) {
   const float logits[] = {5, 0, 3, 3, 4, 0};
   stream.SetOption("expected_phrase_1", "");
