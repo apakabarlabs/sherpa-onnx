@@ -193,7 +193,12 @@ Otherwise, an expected token must rank in the joint's raw top 64 and the
 masked top K, and its score plus the bonus must exceed the winning score.
 The highest original score wins among eligible variants. Ties favor the
 first variant. Each variant tracks every emitted token independently.
-Duration selection is unchanged.
+
+With a valid phrase hint, a three-frame jump after a digit or currency
+sign gets a second check. If another digit or currency sign leads by at
+least eight logits on the same frame after the decoder state update and
+script mask, before the bonus, the duration becomes zero. The usual limit
+of five tokens per frame still applies.
 
 @section offline_asr_giga_am GigaAM v2 (NeMo Transducer, Russian)
 

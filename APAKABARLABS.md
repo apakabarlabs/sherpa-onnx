@@ -48,6 +48,18 @@ keep the hard floor, because the half-aligned features hear worse at ordinary le
 at the hard floor. Streaming NeMo models still take upstream's guard (#4283): nothing of
 ours runs one, and nothing here has measured them.
 
+## Numbers in guided reading
+
+With a valid phrase hint, NeMo greedy TDT checks a three-frame jump after
+a digit or currency sign. It scores the same frame with the updated decoder
+state and keeps the frame for another token if a digit or currency sign leads
+by at least eight logits before the phrase bonus. The normal frame limit
+still applies. Free dictation skips this check.
+
+Transcript formatting keeps the space before currency signs, including when
+a sign falls in an ASCII punctuation range. This keeps the amount separate
+from the preceding word.
+
 ## Inspecting the final NeMo beam
 
 NeMo modified beam search honors the same `script` mask as greedy search. With
@@ -108,7 +120,7 @@ without downloading a model. The [offline ASR guide](https://github.com/apakabar
 shows how to pass multiple variants.
 
 `make test` uses [time-limit](https://github.com/botforge-pro/time-limit)
-and also runs `token-script-test`,
+and also runs `text-utils-test`, `token-script-test`,
 `offline-stream-nemo-log-floor-test`, and `offline-recognizer-transducer-nemo-script-test`
 and `c-api-script-test`, which hear the English recording that comes with
 `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. It fetches that model unless

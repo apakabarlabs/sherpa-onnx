@@ -17,6 +17,7 @@
 #include "sherpa-onnx/csrc/math.h"
 #include "sherpa-onnx/csrc/offline-stream.h"
 #include "sherpa-onnx/csrc/onnx-utils.h"
+#include "sherpa-onnx/csrc/tdt-number.h"
 
 namespace sherpa_onnx {
 
@@ -124,7 +125,8 @@ static OfflineTransducerDecoderResult DecodeOne(
 static OfflineTransducerDecoderResult DecodeOneTDT(
     const float *p, int32_t num_rows, int32_t num_cols,
     OfflineTransducerNeMoModel *model, float blank_penalty,
-    const std::vector<float> &outside_script, ExpectedPhrases hint) {
+    const std::vector<float> &outside_script, ExpectedPhrases hint,
+    const SymbolTable *symbols) {
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
@@ -209,6 +211,17 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
                             std::move(decoder_output_pair.second));
 
       tokens_this_frame += 1;
+      if (tokens_this_frame < max_tokens_per_frame &&
+          CheckNumberJump(skip, !hint.Empty(), symbols, y)) {
+        auto probe = model->RunJoiner(View(&cur_encoder_out),
+                                      View(&decoder_output_pair.first));
+        float *scores = probe.GetTensorMutableData<float>();
+        KeepToTheScript(scores, vocab_size, outside_script);
+        if (NumberContinues(scores, vocab_size, *symbols)) {
+          skip = 0;
+          ans.durations.back() = 0;
+        }
+      }
     }
 
     if (skip > 0) {
@@ -290,7 +303,7 @@ OfflineTransducerGreedySearchNeMoDecoder::Decode(
                       ? ExpectedPhrases(*ss[i], *symbols_)
                       : ExpectedPhrases();
       ans[i] = DecodeOneTDT(this_p, this_len, dim2, model_, blank_penalty_,
-                            outside_script_, std::move(hint));
+                            outside_script_, std::move(hint), symbols_);
     } else {
       ans[i] = DecodeOne(this_p, this_len, dim2, model_, blank_penalty_,
                          outside_script_);

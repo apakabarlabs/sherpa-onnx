@@ -107,6 +107,8 @@ class ExpectedPhrases {
   ExpectedPhrases() = default;
   ExpectedPhrases(const OfflineStream &stream, const SymbolTable &symbols);
 
+  bool Empty() const { return phrases_.empty(); }
+
   bool HasCandidate() const {
     return std::any_of(phrases_.begin(), phrases_.end(),
                        [](const ExpectedPhrase &phrase) {

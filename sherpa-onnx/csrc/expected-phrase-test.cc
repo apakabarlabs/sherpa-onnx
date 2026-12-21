@@ -13,8 +13,44 @@
 #include "sherpa-onnx/csrc/expected-phrase-tokenizer.h"
 #include "sherpa-onnx/csrc/offline-stream.h"
 #include "sherpa-onnx/csrc/symbol-table.h"
+#include "sherpa-onnx/csrc/tdt-number.h"
+#include "sherpa-onnx/csrc/text-utils.h"
 
 namespace sherpa_onnx {
+
+TEST(RemoveSpaceBetweenCjk, KeepSpaceBeforeCurrency) {
+  EXPECT_EQ(RemoveSpaceBetweenCjk("between $35 and $45"),
+            "between $35 and $45");
+  EXPECT_EQ(RemoveSpaceBetweenCjk("你 好 ＄35"), "你好 ＄35");
+  EXPECT_EQ(RemoveSpaceBetweenCjk("pay ＄35 , now ."), "pay ＄35, now.");
+  EXPECT_EQ(RemoveSpaceBetweenCjk("pay €35 ?"), "pay €35?");
+}
+
+TEST(TdtNumber, NextDigitOnTheSameFrame) {
+  const SymbolTable symbols("1 0\n2 1\n0 2\nde 3\n$ 4\n<blk> 5\n", false);
+  EXPECT_TRUE(CheckNumberJump(3, true, &symbols, 0));
+  EXPECT_TRUE(CheckNumberJump(3, true, &symbols, 4));
+  EXPECT_FALSE(CheckNumberJump(3, false, &symbols, 0));
+  EXPECT_FALSE(CheckNumberJump(2, true, &symbols, 0));
+  EXPECT_FALSE(CheckNumberJump(3, true, &symbols, 3));
+  EXPECT_FALSE(CheckNumberJump(3, true, nullptr, 0));
+
+  // After the 1 in 12 or the 2 in 20, advancing three frames loses a digit.
+  const float twelve[] = {-2, 17.6f, -1, 0, -2, -3};
+  const float twenty[] = {-1, -2, 13.56f, 0, -2, -3};
+  const float boundary[] = {-1, -2, 8, 0, -2, -3};
+  const float ordinary[] = {-1, -2, 5.62f, 0, -2, -3};
+  const float word[] = {-1, 0, -2, 17, -2, -3};
+  EXPECT_TRUE(NumberContinues(twelve, 6, symbols));
+  EXPECT_TRUE(NumberContinues(twenty, 6, symbols));
+  EXPECT_TRUE(NumberContinues(boundary, 6, symbols));
+  EXPECT_FALSE(NumberContinues(ordinary, 6, symbols));
+  EXPECT_FALSE(NumberContinues(word, 6, symbols));
+  EXPECT_TRUE(IsNumberPiece("€"));
+  EXPECT_TRUE(IsNumberPiece("$"));
+  EXPECT_FALSE(IsNumberPiece("12"));
+  EXPECT_FALSE(IsNumberPiece("."));
+}
 
 class ExpectedPhrasesTest : public ::testing::Test {
  protected:

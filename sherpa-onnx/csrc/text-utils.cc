@@ -1261,6 +1261,18 @@ static bool IsCjkWithoutWordSpace(char32_t cp) {
   return IsCJK(cp) && !IsHangul(cp);
 }
 
+bool IsNumberPiece(const std::string &piece) {
+  utf8proc_int32_t code = 0;
+  const auto size =
+      utf8proc_iterate(reinterpret_cast<const utf8proc_uint8_t *>(piece.data()),
+                       piece.size(), &code);
+  if (size <= 0 || static_cast<std::size_t>(size) != piece.size()) {
+    return false;
+  }
+  const auto category = utf8proc_category(code);
+  return category == UTF8PROC_CATEGORY_ND || category == UTF8PROC_CATEGORY_SC;
+}
+
 std::string RemoveSpaceBetweenCjk(const std::string &text) {
   std::u32string u32 = Utf8ToUtf32(text);
   if (u32.size() < 2) {
@@ -1275,7 +1287,8 @@ std::string RemoveSpaceBetweenCjk(const std::string &text) {
     if (u32[i] == U' ' && i + 1 < u32.size() &&
         ((IsCjkWithoutWordSpace(u32[i - 1]) &&
           IsCjkWithoutWordSpace(u32[i + 1])) ||
-         IsPunct(u32[i + 1]))) {
+         (IsPunct(u32[i + 1]) &&
+          utf8proc_category(u32[i + 1]) != UTF8PROC_CATEGORY_SC))) {
       continue;
     }
 

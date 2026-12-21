@@ -263,6 +263,9 @@ bool ContainsCJK(const std::string &text);
 
 bool ContainsCJK(const std::u32string &text);
 
+// A single Unicode decimal digit or currency sign.
+bool IsNumberPiece(const std::string &piece);
+
 std::string RemoveSpaceBetweenCjk(const std::string &text);
 
 std::string RemoveLeadingSpaces(const std::string &text);

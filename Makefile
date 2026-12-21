@@ -8,7 +8,7 @@ BUILD ?= build
 PARAKEET := sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
 MODEL ?= $(BUILD)/models/$(PARAKEET)
 MODEL_TESTS := offline-recognizer-transducer-nemo-script-test c-api-script-test
-TESTS := expected-phrase-test token-script-test offline-stream-nemo-log-floor-test $(MODEL_TESTS)
+TESTS := expected-phrase-test text-utils-test token-script-test offline-stream-nemo-log-floor-test $(MODEL_TESTS)
 SELECTED := $(if $(TEST),$(basename $(notdir $(TEST))),$(TESTS))
 ifneq ($(filter-out $(TESTS),$(SELECTED)),)
 $(error Unknown test in $(SELECTED))
