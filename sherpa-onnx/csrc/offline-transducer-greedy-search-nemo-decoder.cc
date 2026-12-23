@@ -180,6 +180,7 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     auto y = static_cast<int32_t>(std::distance(
         token_logits,
         std::max_element(token_logits, token_logits + vocab_size)));
+    const int32_t winner = y;
     if (has_candidate) {
       y = hint.Select(token_logits_copy.data(), token_logits, vocab_size, y,
                       blank_id);
@@ -195,6 +196,9 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     skip = static_cast<int32_t>(std::distance(
         duration_logits,
         std::max_element(duration_logits, duration_logits + num_durations)));
+    if (y != winner && y != blank_id) {
+      skip = 0;
+    }
 
     if (y != blank_id) {
       hint.Advance(y);
