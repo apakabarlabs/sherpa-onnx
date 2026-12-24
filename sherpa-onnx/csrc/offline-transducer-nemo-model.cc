@@ -5,6 +5,7 @@
 #include "sherpa-onnx/csrc/offline-transducer-nemo-model.h"
 
 #include <algorithm>
+#include <cctype>
 #include <memory>
 #include <string>
 #include <utility>
@@ -29,6 +30,27 @@
 
 namespace sherpa_onnx {
 
+namespace {
+
+// The absolute form of a directory, without a trailing separator and, on
+// Windows, in lower case, so that two spellings of one directory compare equal.
+std::string DirectoryKey(const std::string &directory) {
+  std::string key = ResolveAbsolutePath(directory.empty() ? "." : directory);
+  while (key.size() > 1 && (key.back() == '/' || key.back() == '\\')) {
+    key.pop_back();
+  }
+
+#ifdef _WIN32
+  std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  });
+#endif
+
+  return key;
+}
+
+}  // namespace
+
 class OfflineTransducerNeMoModel::Impl {
  public:
   explicit Impl(const OfflineModelConfig &config)
@@ -36,19 +58,15 @@ class OfflineTransducerNeMoModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{} {
-    encoder_sess_ = std::make_unique<Ort::Session>(
-        env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.encoder_filename),
-        sess_opts_);
+    std::string optimized = GetOptimizedModelDirectory(config.provider);
+
+    encoder_sess_ = NewSession(config.transducer.encoder_filename, optimized);
     InitEncoder(nullptr, 0);
 
-    decoder_sess_ = std::make_unique<Ort::Session>(
-        env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.decoder_filename),
-        sess_opts_);
+    decoder_sess_ = NewSession(config.transducer.decoder_filename, optimized);
     InitDecoder(nullptr, 0);
 
-    joiner_sess_ = std::make_unique<Ort::Session>(
-        env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.joiner_filename),
-        sess_opts_);
+    joiner_sess_ = NewSession(config.transducer.joiner_filename, optimized);
     InitJoiner(nullptr, 0);
   }
 
@@ -58,6 +76,14 @@ class OfflineTransducerNeMoModel::Impl {
         env_(ORT_LOGGING_LEVEL_ERROR),
         sess_opts_(GetSessionOptions(config)),
         allocator_{} {
+    std::string optimized = GetOptimizedModelDirectory(config.provider);
+    if (!optimized.empty()) {
+      SHERPA_ONNX_LOGE(
+          "OptimizedModelDirectory '%s' is ignored: a model read through a "
+          "resource manager is not written",
+          optimized.c_str());
+    }
+
     {
       auto buf = ReadFile(mgr, config.transducer.encoder_filename);
       InitEncoder(buf.data(), buf.size());
@@ -172,6 +198,47 @@ class OfflineTransducerNeMoModel::Impl {
   int32_t FeatureDim() const { return feat_dim_; }
 
  private:
+  // Opens filename. With a directory, ONNX Runtime also writes the optimized
+  // model there under the same file name, its weights in <name>.data.
+  std::unique_ptr<Ort::Session> NewSession(const std::string &filename,
+                                           const std::string &directory) {
+    if (directory.empty()) {
+      return std::make_unique<Ort::Session>(
+          env_, SHERPA_ONNX_TO_ORT_PATH(filename), sess_opts_);
+    }
+
+    std::string name = filename.substr(filename.find_last_of("/\\") + 1);
+    std::string source = filename.substr(0, filename.size() - name.size());
+    if (DirectoryKey(directory) == DirectoryKey(source)) {
+      SHERPA_ONNX_LOGE(
+          "OptimizedModelDirectory '%s' holds '%s' itself; name another "
+          "directory",
+          directory.c_str(), filename.c_str());
+      SHERPA_ONNX_EXIT(-1);
+    }
+
+    std::string optimized = directory;
+    if (optimized.back() != '/' && optimized.back() != '\\') {
+      optimized += '/';
+    }
+    optimized += name;
+
+    Ort::SessionOptions sess_opts = sess_opts_.Clone();
+    sess_opts.SetOptimizedModelFilePath(SHERPA_ONNX_TO_ORT_PATH(optimized));
+    sess_opts.AddConfigEntry(
+        "session.optimized_model_external_initializers_file_name",
+        (name + ".data").c_str());
+
+    try {
+      return std::make_unique<Ort::Session>(
+          env_, SHERPA_ONNX_TO_ORT_PATH(filename), sess_opts);
+    } catch (const Ort::Exception &e) {
+      SHERPA_ONNX_LOGE("Could not write the optimized model '%s': %s",
+                       optimized.c_str(), e.what());
+      SHERPA_ONNX_EXIT(-1);
+    }
+  }
+
   void InitEncoder(void *model_data, size_t model_data_length) {
     if (model_data) {
       encoder_sess_ = std::make_unique<Ort::Session>(

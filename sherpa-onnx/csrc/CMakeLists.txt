@@ -876,6 +876,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
+    offline-recognizer-transducer-nemo-prepacked-test.cc
     offline-recognizer-transducer-nemo-script-test.cc
     offline-stream-nemo-log-floor-test.cc
     offline-stream-test.cc

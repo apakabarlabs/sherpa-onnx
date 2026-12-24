@@ -71,6 +71,30 @@ transcript probability. Duplicate paths/texts are retained. Without the option,
 `nbest` stays empty; the ordinary best result and its JSON format are unchanged.
 The measurement CLI in flowbot (`studio/asr_nbest.cc`) exposes this as JSONL.
 
+## Writing a NeMo transducer optimized on the device
+
+ONNX Runtime prepacks a model's weights for the processor it runs on, and by default it keeps
+the packed copy on the heap of every process that loads the model. It can also write the
+optimized model with that copy in a file, which a later session maps from disk instead.
+Packing depends on the processor's kernels, so the file is written on the device that will
+read it.
+
+- The provider config file (`cpu:<file>`) takes `OptimizedModelDirectory=<directory>`. A NeMo
+  transducer read from files then writes each of its three models there under its own file
+  name, with the weights in `<name>.data`. ONNX Runtime keys still go through
+  `SessionConfig.`: `SessionConfig.session.save_external_prepacked_constant_initializers=1`
+  puts the packed weights in that file too.
+- The written encoder, decoder and joiner are then given as the model like any other. The
+  directory must not be the one the models are read from, and the three models need three
+  different file names, since each is written under its own.
+- A transducer read through a resource manager (Android `AAssetManager`, HarmonyOS
+  `NativeResourceManager`) writes nothing and logs that the directory is ignored.
+- A directory that does not exist, or cannot be written, stops the recognizer with the
+  path it could not write.
+
+`offline-recognizer-transducer-nemo-prepacked-test` writes the Parakeet model this way and
+hears `test_wavs/en.wav` with the written model as with the original.
+
 ## Packaging
 
 - The Android library ships the ProGuard rule its native code needs: it reads the
@@ -121,7 +145,8 @@ shows how to pass multiple variants.
 
 `make test` uses [time-limit](https://github.com/botforge-pro/time-limit)
 and also runs `text-utils-test`, `token-script-test`,
-`offline-stream-nemo-log-floor-test`, and `offline-recognizer-transducer-nemo-script-test`
+`offline-stream-nemo-log-floor-test`, `offline-recognizer-transducer-nemo-prepacked-test`,
+`offline-recognizer-transducer-nemo-script-test`
 and `c-api-script-test`, which hear the English recording that comes with
 `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. It fetches that model unless
 `MODEL` names an unpacked copy.

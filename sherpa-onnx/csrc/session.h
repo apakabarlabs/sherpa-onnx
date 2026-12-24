@@ -71,12 +71,18 @@ bool BuildNnapiFlags(const std::unordered_map<std::string, std::string> &config,
 
 // Check the keys for the XNNPACK execution provider and copy them to *options.
 // The only key is intra_op_num_threads, a number >= 0 (0 uses the intra-op
-// thread count of the session). "DEBUG" is ignored. Return false and leave *options
-// unchanged for any other key or value.
+// thread count of the session). "DEBUG" is ignored. Return false and leave
+// *options unchanged for any other key or value.
 // Exposed for testing.
 bool BuildXnnpackProviderOptions(
     const std::unordered_map<std::string, std::string> &config,
     std::unordered_map<std::string, std::string> *options);
+
+// The OptimizedModelDirectory key of the config file that provider_str names
+// (provider[:config]), or an empty string when it names none. A NeMo
+// transducer read from files writes the optimized model of each of its
+// sessions there; see APAKABARLABS.md.
+std::string GetOptimizedModelDirectory(const std::string &provider_str);
 
 Ort::SessionOptions GetSessionOptionsImpl(
     int32_t num_threads, const std::string &provider_str,

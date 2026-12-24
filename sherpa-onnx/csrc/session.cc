@@ -409,6 +409,14 @@ int32_t CapNumThreads(int32_t num_threads) {
   return capped;
 }
 
+std::string GetOptimizedModelDirectory(const std::string &provider_str) {
+  std::unordered_map<std::string, std::string> config;
+  std::string provider;
+  SplitProviderAndConfig(provider_str, provider, config);
+  auto it = config.find("OptimizedModelDirectory");
+  return it == config.end() ? std::string() : it->second;
+}
+
 Ort::SessionOptions GetProbeSessionOptions() {
   Ort::SessionOptions sess_opts;
   sess_opts.SetIntraOpNumThreads(1);
@@ -484,6 +492,8 @@ Ort::SessionOptions GetSessionOptionsImpl(
     }
     config.erase("EnableMemPattern");
   }
+
+  config.erase("OptimizedModelDirectory");
 
   if (config.find("EnableCpuMemArena") != config.end()) {
     int32_t enable_cpu_mem_arena =
