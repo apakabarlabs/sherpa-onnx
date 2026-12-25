@@ -1,0 +1,86 @@
+name: apakabarlabs onnxruntime
+
+# The macOS onnxruntime xcframework our Swift packages link, taken from
+# csukuangfj/onnxruntime-libs and repacked without the links that point nowhere.
+# Its framework bundle carries Versions/A/A, Versions/A/Headers/Headers and
+# Versions/A/Resources/Resources, left by linking the bundle twice, and the
+# Swift Package Manager of Xcode 27.3 refuses to extract an archive holding them.
+# Everything else in it is kept byte for byte. Runs when this file changes or by
+# hand, and leaves the archive with its checksum on a release named after the commit.
+# A package pins that archive by checksum, so a run never replaces one already published:
+# it stops if the release exists, and a run is never cancelled halfway through publishing.
+
+on:
+  push:
+    branches: [keep-to-the-script]
+    paths:
+      - .github/workflows/apakabarlabs-onnxruntime.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apakabarlabs-onnxruntime
+  cancel-in-progress: false
+
+env:
+  ONNXRUNTIME_VERSION: 1.28.2
+  UPSTREAM_SHA256: cb0b0bec912c77229517c463e28a3fac9674c521f9599919efff1ef2b42f3da0
+
+jobs:
+  macos:
+    name: onnxruntime, macOS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Stop if this commit already published it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "onnxruntime-$ONNXRUNTIME_VERSION-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "onnxruntime-$ONNXRUNTIME_VERSION-$GITHUB_SHA is already published"
+            exit 1
+          fi
+
+      - name: Take the upstream archive
+        shell: bash
+        run: |
+          url=https://github.com/csukuangfj/onnxruntime-libs/releases/download/v$ONNXRUNTIME_VERSION/onnxruntime-macos-static-xcframework-$ONNXRUNTIME_VERSION.xcframework.zip
+          curl -fsSL -o upstream.zip "$url"
+          echo "$UPSTREAM_SHA256  upstream.zip" | sha256sum -c -
+
+      - name: Drop the links that point nowhere
+        shell: bash
+        run: |
+          mkdir unpacked
+          unzip -q upstream.zip -d unpacked
+          find unpacked -type l ! -exec test -e {} \; -print -exec rm {} +
+          if [ -n "$(find unpacked -type l ! -exec test -e {} \; -print)" ]; then
+            echo "dangling links remain"
+            exit 1
+          fi
+
+      - name: Repack it
+        shell: bash
+        run: |
+          ours=onnxruntime-macos-static-$ONNXRUNTIME_VERSION.xcframework.zip
+          (cd unpacked && zip -qryX ../$ours onnxruntime.xcframework)
+          sha256sum $ours | cut -d ' ' -f 1 > $ours.checksum
+          cat $ours.checksum
+          zipinfo $ours | grep '^l'
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: onnxruntime-${{ env.ONNXRUNTIME_VERSION }}-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: onnxruntime ${{ env.ONNXRUNTIME_VERSION }} ${{ github.sha }}
+          body: |
+            The macOS onnxruntime ${{ env.ONNXRUNTIME_VERSION }} xcframework of
+            csukuangfj/onnxruntime-libs without the dangling links the Swift Package
+            Manager of Xcode 27.3 refuses to extract.
+          files: |
+            onnxruntime-macos-static-*.xcframework.zip
+            onnxruntime-macos-static-*.xcframework.zip.checksum
