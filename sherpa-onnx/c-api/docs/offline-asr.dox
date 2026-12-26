@@ -200,6 +200,13 @@ least eight logits on the same frame after the decoder state update and
 script mask, before the bonus, the duration becomes zero. The usual limit
 of five tokens per frame still applies.
 
+A positive `expected_phrase_max_skip` caps the TDT duration at that many
+frames while any variant still waits for its next token. A jump of several
+80 ms frames can step over a short word before its token is ever scored,
+and the bonus cannot restore a word on a frame the decoder never reads.
+Unset or 0 leaves the durations as the model predicts them, and the cap
+ends once every variant has matched in full.
+
 @section offline_asr_giga_am GigaAM v2 (NeMo Transducer, Russian)
 
 GigaAM v2 is a NeMo transducer model for Russian speech recognition.

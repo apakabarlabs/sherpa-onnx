@@ -56,6 +56,10 @@ state and keeps the frame for another token if a digit or currency sign leads
 by at least eight logits before the phrase bonus. The normal frame limit
 still applies. Free dictation skips this check.
 
+`expected_phrase_max_skip` caps the TDT duration while a phrase still waits
+for its next token, so a jump does not step over a short word before its
+token is scored. It is off unless a caller sets it.
+
 Transcript formatting keeps the space before currency signs, including when
 a sign falls in an ASCII punctuation range. This keeps the amount separate
 from the preceding word.

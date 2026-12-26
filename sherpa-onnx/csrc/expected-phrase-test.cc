@@ -147,6 +147,26 @@ TEST_F(ExpectedPhrasesTest, AppliesMaskTopKAndBonusToEveryVariant) {
   EXPECT_EQ(ExpectedPhrases(stream, symbols).Select(raw, masked, 6, 0, 5), 0);
 }
 
+TEST_F(ExpectedPhrasesTest, CapsTheJumpOnlyWhileAPhraseWaits) {
+  EXPECT_EQ(ExpectedPhrases(stream, symbols).Step(4), 4);
+  stream.SetOption("expected_phrase_max_skip", "2");
+  ExpectedPhrases hints(stream, symbols);
+  EXPECT_EQ(hints.Step(4), 2);
+  EXPECT_EQ(hints.Step(2), 2);
+  EXPECT_EQ(hints.Step(1), 1);
+  EXPECT_EQ(hints.Step(0), 0);
+  hints.Advance(2);
+  hints.Advance(3);
+  hints.Advance(4);
+  EXPECT_FALSE(hints.HasCandidate());
+  EXPECT_EQ(hints.Step(4), 4);
+  stream.SetOption("expected_phrase_max_skip", "-1");
+  EXPECT_EQ(ExpectedPhrases(stream, symbols).Step(4), 4);
+  stream.SetOption("expected_phrase_bonus", "0");
+  stream.SetOption("expected_phrase_max_skip", "2");
+  EXPECT_EQ(ExpectedPhrases(stream, symbols).Step(4), 4);
+}
+
 TEST(ExpectedPhrase, RetainsAnOverlappingPrefix) {
   ExpectedPhrase hint({1, 2, 1, 2, 3}, 2.0f, 3);
   for (int32_t token : {1, 2, 1, 2, 1, 2}) {

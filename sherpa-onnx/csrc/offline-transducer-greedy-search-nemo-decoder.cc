@@ -199,6 +199,7 @@ static OfflineTransducerDecoderResult DecodeOneTDT(
     if (y != winner && y != blank_id) {
       skip = 0;
     }
+    skip = hint.Step(skip);
 
     if (y != blank_id) {
       hint.Advance(y);
@@ -254,6 +255,7 @@ ExpectedPhrases::ExpectedPhrases(const OfflineStream &stream,
       top_k > kExpectedPhraseJointCandidates) {
     return;
   }
+  max_skip_ = std::max(0, stream.GetOptionInt("expected_phrase_max_skip"));
 
   std::string key = "expected_phrase";
   for (std::size_t i = 1; ; ++i) {

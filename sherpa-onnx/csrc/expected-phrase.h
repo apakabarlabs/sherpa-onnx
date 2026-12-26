@@ -122,6 +122,16 @@ class ExpectedPhrases {
     }
   }
 
+  // How many frames a TDT duration may advance while a phrase still waits for
+  // its next token. A longer jump steps over a short word the phrase expects
+  // before the bonus is ever asked; 0 leaves the model's duration as it is.
+  int32_t Step(int32_t skip) const {
+    if (max_skip_ > 0 && skip > max_skip_ && HasCandidate()) {
+      return max_skip_;
+    }
+    return skip;
+  }
+
   int32_t Select(const float *raw_logits, const float *logits,
                  int32_t vocab_size, int32_t winner, int32_t blank) const {
     int32_t best = winner;
@@ -141,6 +151,7 @@ class ExpectedPhrases {
 
  private:
   std::vector<ExpectedPhrase> phrases_;
+  int32_t max_skip_ = 0;
 };
 
 }  // namespace sherpa_onnx

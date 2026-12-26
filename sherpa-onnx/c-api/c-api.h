@@ -1454,6 +1454,9 @@ SHERPA_ONNX_API void SherpaOnnxAcceptWaveformOffline(
  * and so on until the first missing or empty value. Set a shared positive
  * `expected_phrase_bonus` and `expected_phrase_top_k` (2 through 64) before
  * decoding. Without the first phrase or valid settings, decoding is unbiased.
+ * An optional positive `expected_phrase_max_skip` caps how many frames a TDT
+ * duration may advance while a phrase still waits for its next token; unset or
+ * 0 leaves the durations as the model predicts them.
  * An optional `_mask` suffix on each text key (e.g. `expected_phrase_1_mask`)
  * supplies one ASCII 0 or 1 per NFKC Unicode scalar. A 1 withholds the bonus
  * from overlapping tokens. Empty masks allow all tokens and malformed masks
