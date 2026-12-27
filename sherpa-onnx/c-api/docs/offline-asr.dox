@@ -207,6 +207,14 @@ and the bonus cannot restore a word on a frame the decoder never reads.
 Unset or 0 leaves the durations as the model predicts them, and the cap
 ends once every variant has matched in full.
 
+A positive `expected_phrase_resync_words` keeps a variant guiding after the
+speech leaves it. The match follows exact tokens, so one token the speech does
+not follow, such as an unspoken comma or a word split into other pieces, sends
+it back to the start of the phrase, and the rest of the phrase gets no bonus.
+With the option, a token that starts a word and breaks the match is looked up
+among the next that many words after the furthest match, and the variant
+resumes after it. Unset or 0 starts over, as before.
+
 @section offline_asr_giga_am GigaAM v2 (NeMo Transducer, Russian)
 
 GigaAM v2 is a NeMo transducer model for Russian speech recognition.

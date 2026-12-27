@@ -167,6 +167,57 @@ TEST_F(ExpectedPhrasesTest, CapsTheJumpOnlyWhileAPhraseWaits) {
   EXPECT_EQ(ExpectedPhrases(stream, symbols).Step(4), 4);
 }
 
+TEST_F(ExpectedPhrasesTest, FindsItsPlaceAgainOnlyWhenTheStreamAsks) {
+  stream.SetOption("expected_phrase", "a b c");
+  stream.SetOption("expected_phrase_1", "");
+  const float logits[] = {5, 0, 4, 4, 4, 0};
+  for (const char *words : {"0", "1"}) {
+    stream.SetOption("expected_phrase_resync_words", words);
+    ExpectedPhrases hints(stream, symbols);
+    hints.Advance(2);
+    hints.Advance(0);
+    hints.Advance(3);
+    EXPECT_EQ(hints.Select(logits, logits, 6, 0, 5),
+              std::string(words) == "1" ? 4 : 2);
+  }
+}
+
+TEST(ExpectedPhrase, StopsGuidingAtTheFirstBreakWithoutResync) {
+  ExpectedPhrase hint({2, 5, 3, 4}, 3, 4);
+  hint.Advance(2, true);
+  hint.Advance(9);
+  hint.Advance(3, true);
+  EXPECT_EQ(hint.Next(), 2);
+}
+
+TEST(ExpectedPhrase, FindsItsPlaceAgainAtTheNextWord) {
+  ExpectedPhrase hint({2, 5, 3, 4}, 3, 4);
+  hint.AllowResync({true, false, true, true}, 1);
+  hint.Advance(2, true);
+  hint.Advance(9);
+  EXPECT_EQ(hint.Next(), 2);
+  hint.Advance(3, true);
+  EXPECT_EQ(hint.Next(), 4);
+}
+
+TEST(ExpectedPhrase, ResyncsOnlyAtAWordStartWithinItsWords) {
+  ExpectedPhrase within({2, 5, 3, 4}, 3, 4);
+  within.AllowResync({true, false, true, true}, 1);
+  within.Advance(2, true);
+  within.Advance(9);
+  within.Advance(4, true);
+  EXPECT_EQ(within.Next(), 2);
+  within.Advance(5);
+  EXPECT_EQ(within.Next(), 2);
+
+  ExpectedPhrase wider({2, 5, 3, 4}, 3, 4);
+  wider.AllowResync({true, false, true, true}, 2);
+  wider.Advance(2, true);
+  wider.Advance(9);
+  wider.Advance(4, true);
+  EXPECT_EQ(wider.Next(), -1);
+}
+
 TEST(ExpectedPhrase, RetainsAnOverlappingPrefix) {
   ExpectedPhrase hint({1, 2, 1, 2, 3}, 2.0f, 3);
   for (int32_t token : {1, 2, 1, 2, 1, 2}) {

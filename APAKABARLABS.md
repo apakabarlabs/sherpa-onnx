@@ -60,6 +60,14 @@ still applies. Free dictation skips this check.
 for its next token, so a jump does not step over a short word before its
 token is scored. It is off unless a caller sets it.
 
+`expected_phrase_resync_words` lets a phrase find its place again after the
+speech leaves it: a token that starts a word and breaks the match resumes the
+phrase after that word, when it lies within that many words of the furthest
+match. Without it one misheard piece ends the guidance for the rest of a long
+phrase. On One's courses 11, 18 and 29 with 3 words, sherpa refused two fewer
+of the learners' own readings, and credited one more reading with a word cut
+out, where a trace of the word was left. It is off unless a caller sets it.
+
 Transcript formatting keeps the space before currency signs, including when
 a sign falls in an ASCII punctuation range. This keeps the amount separate
 from the preceding word.

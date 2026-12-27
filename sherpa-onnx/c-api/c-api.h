@@ -1457,6 +1457,10 @@ SHERPA_ONNX_API void SherpaOnnxAcceptWaveformOffline(
  * An optional positive `expected_phrase_max_skip` caps how many frames a TDT
  * duration may advance while a phrase still waits for its next token; unset or
  * 0 leaves the durations as the model predicts them.
+ * An optional positive `expected_phrase_resync_words` lets a phrase find its
+ * place again when a token that starts a word breaks its match: the phrase
+ * resumes after that word if it is within that many words of the furthest
+ * match. Unset or 0 starts the match over, as before.
  * An optional `_mask` suffix on each text key (e.g. `expected_phrase_1_mask`)
  * supplies one ASCII 0 or 1 per NFKC Unicode scalar. A 1 withholds the bonus
  * from overlapping tokens. Empty masks allow all tokens and malformed masks

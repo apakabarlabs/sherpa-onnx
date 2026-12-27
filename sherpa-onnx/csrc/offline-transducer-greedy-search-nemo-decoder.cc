@@ -256,6 +256,16 @@ ExpectedPhrases::ExpectedPhrases(const OfflineStream &stream,
     return;
   }
   max_skip_ = std::max(0, stream.GetOptionInt("expected_phrase_max_skip"));
+  const int32_t resync_words =
+      std::max(0, stream.GetOptionInt("expected_phrase_resync_words"));
+  if (resync_words > 0) {
+    starts_word_.resize(symbols.NumSymbols());
+    for (int32_t id = 0; id < symbols.NumSymbols(); ++id) {
+      const std::string piece = symbols[id];
+      starts_word_[id] = (!piece.empty() && piece[0] == ' ') ||
+                         piece.rfind("\xe2\x96\x81", 0) == 0;
+    }
+  }
 
   std::string key = "expected_phrase";
   for (std::size_t i = 1; ; ++i) {
@@ -268,8 +278,15 @@ ExpectedPhrases::ExpectedPhrases(const OfflineStream &stream,
                                        stream.GetOption(key + "_mask"),
                                        &unboosted);
     if (!tokens.empty()) {
+      std::vector<bool> word_starts;
+      if (resync_words > 0) {
+        for (int32_t token : tokens) {
+          word_starts.push_back(starts_word_[token]);
+        }
+      }
       phrases_.emplace_back(std::move(tokens), bonus, top_k,
                             std::move(unboosted));
+      phrases_.back().AllowResync(std::move(word_starts), resync_words);
     }
     key = "expected_phrase_" + std::to_string(i);
   }

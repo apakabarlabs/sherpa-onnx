@@ -37,10 +37,29 @@ class ExpectedPhrase {
     return matched_ < tokens_.size() ? tokens_[matched_] : -1;
   }
 
-  void Advance(int32_t token) {
-    if (matched_ < tokens_.size()) {
-      matched_ = Match(matched_, token);
+  // Lets a token that starts a word find its place again within `words` words
+  // after the furthest match, when it breaks the match: a phrase otherwise
+  // stops guiding at its first token the speech does not follow, such as an
+  // unspoken comma. `word_starts` marks the phrase tokens that begin a word.
+  void AllowResync(std::vector<bool> word_starts, int32_t words) {
+    if (word_starts.size() == tokens_.size() && words > 0) {
+      word_starts_ = std::move(word_starts);
+      resync_words_ = words;
     }
+  }
+
+  void Advance(int32_t token, bool starts_word = false) {
+    if (matched_ >= tokens_.size()) {
+      return;
+    }
+    const std::size_t extended = Match(matched_, token);
+    if (extended <= matched_ && starts_word) {
+      const std::size_t found = Resync(token);
+      matched_ = found > 0 ? found : extended;
+    } else {
+      matched_ = extended;
+    }
+    furthest_ = std::max(furthest_, matched_);
   }
 
   int32_t Select(const float *raw_logits, const float *logits,
@@ -84,6 +103,22 @@ class ExpectedPhrase {
            (logits[id] == logits[candidate] && id < candidate);
   }
 
+  std::size_t Resync(int32_t token) const {
+    int32_t words = 0;
+    for (std::size_t at = furthest_; at < word_starts_.size(); ++at) {
+      if (!word_starts_[at]) {
+        continue;
+      }
+      if (++words > resync_words_) {
+        break;
+      }
+      if (tokens_[at] == token) {
+        return at + 1;
+      }
+    }
+    return 0;
+  }
+
   std::size_t Match(std::size_t length, int32_t token) const {
     while (length > 0 && tokens_[length] != token) {
       length = prefix_[length - 1];
@@ -99,7 +134,10 @@ class ExpectedPhrase {
   float bonus_;
   int32_t top_k_;
   std::vector<bool> unboosted_;
+  std::vector<bool> word_starts_;
+  int32_t resync_words_ = 0;
   std::size_t matched_ = 0;
+  std::size_t furthest_ = 0;
 };
 
 class ExpectedPhrases {
@@ -117,8 +155,11 @@ class ExpectedPhrases {
   }
 
   void Advance(int32_t token) {
+    const bool starts_word =
+        token >= 0 && static_cast<std::size_t>(token) < starts_word_.size() &&
+        starts_word_[token];
     for (auto &phrase : phrases_) {
-      phrase.Advance(token);
+      phrase.Advance(token, starts_word);
     }
   }
 
@@ -151,6 +192,7 @@ class ExpectedPhrases {
 
  private:
   std::vector<ExpectedPhrase> phrases_;
+  std::vector<bool> starts_word_;
   int32_t max_skip_ = 0;
 };
 
