@@ -148,9 +148,12 @@ jobs:
           path: dist/*.whl
           retention-days: 1
 
+  # On our own Mac, as every macOS build we start: GitHub does not promise a macOS
+  # machine, and a job none took is dropped after 15 minutes. The wheel is for arm64,
+  # which our Macs are; `make wheel` says for which macOS.
   wheel-macos:
     name: Python wheel, macOS
-    runs-on: macos-latest
+    runs-on: [self-hosted, mbp26]
     needs: version
     env:
       LOCAL_VERSION: ${{ needs.version.outputs.local }}
@@ -160,17 +163,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
       - name: Build
         shell: bash
-        env:
-          SHERPA_ONNX_LOCAL_VERSION: ${{ env.LOCAL_VERSION }}
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          python setup.py bdist_wheel
+        run: make wheel WHEEL_PYTHON=python3.12 WHEEL_JOBS=3 LOCAL_VERSION="$LOCAL_VERSION"
 
       - uses: actions/upload-artifact@v4
         with:
